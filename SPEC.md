@@ -42,7 +42,7 @@ tests/                  *.test.ts + fixtures del Excel (no se suben a EAS)
 ## Esquema SQLite (v6)
 ```sql
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
--- keys: currency('€'), bank_initial('0')  -- v6: saldo inicial de la cuenta del banco, en céntimos
+-- keys: currency('€'), bank_initial('0')  -- v6: offset interno de la cuenta del banco, en céntimos (puede ser negativo)
 
 CREATE TABLE category (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE,
   kind TEXT NOT NULL CHECK (kind IN ('needs','wants')), sort INTEGER NOT NULL DEFAULT 0);
@@ -124,7 +124,8 @@ Total (toda la vida de la app): una fila por año con movimientos (`yearSummary(
 Patrimonio total (solo activos; no resta deudas) = valor actual de ahorros + valor actual de inversiones + saldo de la cuenta del banco.
 - Ahorros: Σ (`initial + aportaciones + interés abonado`) de cada meta, igual que la pestaña Ahorro.
 - Inversiones: Σ valor actual de cada activo (cotización de mercado si hay ticker y precio; si no, valoración manual o lo aportado), igual que la pestaña Inversión.
-- Cuenta del banco: `settings.bank_initial` (céntimos, editable) + `grandTotal.remaining`.
+- Cuenta del banco: `settings.bank_initial` (offset interno en céntimos, puede ser negativo) + `grandTotal.remaining`.
+- Calibrar: el usuario introduce el saldo actual del banco (`desiredBalance`); se guarda `bank_initial = desiredBalance − grandTotal.remaining`, de modo que justo después `bank_initial + remaining === desiredBalance`. Los movimientos posteriores siguen actualizando el saldo solos.
 El patrimonio se muestra aunque aún no haya movimientos mensuales.
 
 ## Entrada de importes (`src/lib/money.ts`)

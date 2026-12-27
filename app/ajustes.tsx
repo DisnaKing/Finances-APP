@@ -11,6 +11,7 @@ import { saveFile } from '@/src/components/saveFile';
 import { useGuard } from '@/src/components/useGuard';
 import { useKeyboardHeight } from '@/src/components/useKeyboardHeight';
 import * as q from '@/src/db/queries';
+import { bankBalance, calibrateBankInitial } from '@/src/lib/calc';
 import { NOT_BUDGET, parseWorkbook, validateBackup } from '@/src/lib/importXlsx';
 import { backupName, toCsv } from '@/src/lib/export';
 import { centsToInput, formatMoney, parseAmount } from '@/src/lib/money';
@@ -154,10 +155,15 @@ export default function Ajustes() {
   const load = useCallback(async () => {
     const n = ++seq.current;
     try {
-      const [st, cs, bs] = await Promise.all([q.getSettings(db), q.listCategories(db), q.listAllBills(db)]);
+      const [st, cs, bs, remaining] = await Promise.all([
+        q.getSettings(db),
+        q.listCategories(db),
+        q.listAllBills(db),
+        q.accumulatedRemaining(db),
+      ]);
       if (n !== seq.current) return; // llegó otra carga más reciente
       setCur(st.currency);
-      setBank(centsToInput(st.bankInitial));
+      setBank(centsToInput(bankBalance(st.bankInitial, remaining)));
       setCats(cs);
       setBills(bs);
       setLoaded(true);
@@ -183,7 +189,8 @@ export default function Ajustes() {
     run(async () => {
       if (curErr || bankN === null) return;
       await q.setCurrency(db, cur.trim());
-      await q.setBankInitial(db, bankN);
+      const remaining = await q.accumulatedRemaining(db);
+      await q.setBankInitial(db, calibrateBankInitial(bankN, remaining));
       setSaved(true);
       await load();
     });
@@ -292,8 +299,8 @@ export default function Ajustes() {
         <HelperText type="error" visible={loadErr}>No se pudieron cargar los ajustes.</HelperText>
         <TextInput mode="outlined" dense label="Moneda" value={cur} onChangeText={(t) => edit(() => setCur(t))} error={!!curErr} maxLength={4} autoCorrect={false} />
         <HelperText type="error" visible={!!curErr}>{curErr}</HelperText>
-        <AmountField label="Saldo inicial de la cuenta del banco" value={bank} onChange={(t) => edit(() => setBank(t))} error={bankErr} />
-        <HelperText type="info">Dinero que había en el banco antes de usar la app. El patrimonio lo suma al restante acumulado.</HelperText>
+        <AmountField label="Saldo actual del banco" value={bank} onChange={(t) => edit(() => setBank(t))} error={bankErr} signed />
+        <HelperText type="info">Escribe el saldo que tienes hoy en el banco. A partir de ahora se actualizará solo con tus movimientos.</HelperText>
         <Button mode="contained" onPress={saveGeneral} disabled={busy || !loaded || !!curErr || bankN === null}>Guardar</Button>
         {saved && <HelperText type="info" visible>Guardado.</HelperText>}
 

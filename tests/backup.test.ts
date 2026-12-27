@@ -12,3 +12,10 @@ test('BACKUP_TABLES coincide con las tablas de schema.ts', () => {
   assert.ok(created.length > 0);
   assert.deepEqual(list(queries).sort(), created.sort());
 });
+
+test('schema v7: initial_units y units en la migración', () => {
+  const schema = readFileSync(new URL('../src/db/schema.ts', import.meta.url), 'utf8');
+  assert.match(schema, /LATEST = 7/);
+  assert.match(schema, /ALTER TABLE investment ADD COLUMN initial_units REAL/);
+  assert.match(schema, /ALTER TABLE contribution ADD COLUMN units REAL/);
+});

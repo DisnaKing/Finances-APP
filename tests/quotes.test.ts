@@ -39,4 +39,6 @@ test('autoValue: unidades × precio + lo no valorado a coste', () => {
   // 4 uds a 50 € = 200 € + inicial 10 € + 5 € sin precio
   assert.equal(autoValue({ initial: 1000, unpriced: 500, units: 4 }, 5000), 20000 + 1500);
   assert.equal(autoValue({ initial: 0, unpriced: 0, units: 0 }, 5000), 0);
+  // con unidades iniciales el inicial ya no se suma a coste
+  assert.equal(autoValue({ initial: 1000, initial_units: 0.2, unpriced: 0, units: 4 }, 5000), 21000);
 });

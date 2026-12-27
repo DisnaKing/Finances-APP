@@ -39,7 +39,7 @@ src/
 tests/                  *.test.ts + fixtures del Excel (no se suben a EAS)
 ```
 
-## Esquema SQLite (v6)
+## Esquema SQLite (v7)
 ```sql
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 -- keys: currency('€'), bank_initial('0')  -- v6: offset interno de la cuenta del banco, en céntimos (puede ser negativo)
@@ -71,7 +71,8 @@ CREATE TABLE savings_goal (id INTEGER PRIMARY KEY, name TEXT NOT NULL, target IN
 
 CREATE TABLE investment (id INTEGER PRIMARY KEY, name TEXT NOT NULL, initial INTEGER NOT NULL DEFAULT 0,
   monthly INTEGER NOT NULL DEFAULT 0, current_value INTEGER NOT NULL DEFAULT 0, value_date TEXT,
-  ticker TEXT, quote_cents INTEGER, quote_at TEXT); -- v5: símbolo de mercado y último precio por unidad (moneda de la app)
+  ticker TEXT, quote_cents INTEGER, quote_at TEXT, -- v5: símbolo de mercado y último precio por unidad (moneda de la app)
+  initial_units REAL); -- v7: participaciones del monto inicial; NULL = el inicial cuenta a coste si hay ticker
 
 CREATE TABLE debt (id INTEGER PRIMARY KEY, name TEXT NOT NULL, principal INTEGER NOT NULL,
   min_payment INTEGER NOT NULL, annual_rate REAL NOT NULL DEFAULT 0, start_date TEXT NOT NULL);
@@ -80,12 +81,13 @@ CREATE TABLE debt (id INTEGER PRIMARY KEY, name TEXT NOT NULL, principal INTEGER
 CREATE TABLE contribution (id INTEGER PRIMARY KEY, date TEXT NOT NULL,
   kind TEXT NOT NULL CHECK (kind IN ('savings','investment','debt')),
   target_id INTEGER NOT NULL, amount INTEGER NOT NULL,
-  price INTEGER); -- v3: precio de compra por unidad (céntimos); NULL = sin registrar. Solo inversiones.
+  price INTEGER, -- v3: precio de compra por unidad (céntimos); NULL = sin registrar. Solo inversiones.
+  units REAL); -- v7: participaciones exactas (p. ej. 2,34812); NULL = derivar de amount/price
 ```
 
-Inversión con precio: `unidades = amount / price`; `precio medio = Σ amount / Σ unidades` de las aportaciones con precio. Sirve de histórico de compras; 
+Inversión con unidades: si la aportación tiene `units > 0`, esas son las participaciones; si no, `unidades = amount / price`. `precio medio = coste total / unidades totales` (incluye `initial` + `initial_units` cuando hay unidades iniciales). Sirve de histórico de compras.
 
-Precio de mercado: con `ticker`, la app consulta Yahoo Finance (endpoint `chart`, sin clave) al abrir y al volver a primer plano (máx. 1 vez cada 10 min) y desde «Actualizar precios». Si cotiza en otra moneda convierte con el par `APPXXX=X`; GBp → GBP. Si falla conserva el último precio. Valor = `Σ(importe/precio de compra) × precio actual + inicial + aportaciones sin precio (a coste)`. Sin ticker, valoración manual como antes. Solo se envía el ticker.
+Precio de mercado: con `ticker`, la app consulta Yahoo Finance (endpoint `chart`, sin clave) al abrir y al volver a primer plano (máx. 1 vez cada 10 min) y desde «Actualizar precios». Si cotiza en otra moneda convierte con el par `APPXXX=X`; GBp → GBP. Si falla conserva el último precio. Valor = `(unidades iniciales si initial_units > 0 + unidades de aportaciones con units o precio) × precio actual + inicial a coste solo si initial_units es NULL + aportaciones sin unidades ni precio (a coste)`. Sin ticker, valoración manual como antes. Solo se envía el ticker. Las copias JSON incluyen `initial_units` y `units`; las copias anteriores se restauran con NULL.
 `PRAGMA foreign_keys = ON` al abrir. Borrar meta/activo/deuda borra sus aportaciones (hacerlo en la misma transacción, `target_id` no es FK polimórfica).
 
 ## Reglas de cálculo (`src/lib/calc.ts`), todo en céntimos

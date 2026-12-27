@@ -242,12 +242,37 @@ export function grandTotal(years: Totals[]): Totals {
 /** Unidades compradas: importe / precio por unidad (ambos en céntimos). null si no hay precio. */
 export const unitsFor = (amount: number, price: number | null): number | null => (price !== null && price > 0 ? amount / price : null);
 
-/** Precio medio de compra ponderado (céntimos por unidad) de las aportaciones que tienen precio; null si ninguna. */
-export function avgBuyPrice(contribs: { amount: number; price: number | null }[]): number | null {
+export type ContribLot = { amount: number; price: number | null; units?: number | null };
+
+/** Unidades efectivas: las exactas si `units > 0`; si no, importe / precio. null si no hay ni unidades ni precio. */
+export function contribUnits(c: ContribLot): number | null {
+  if (c.units != null && c.units > 0) return c.units;
+  return unitsFor(c.amount, c.price);
+}
+
+/** Aportación a coste: no tiene unidades exactas ni precio de compra. */
+export const contribUnpriced = (c: ContribLot): boolean => contribUnits(c) === null;
+
+/** Precio implícito (céntimos por unidad) a partir del importe y las unidades exactas. */
+export const priceFromUnits = (amount: number, units: number): number | null =>
+  units > 0 && amount > 0 ? Math.round(amount / units) : null;
+
+/**
+ * Precio medio de compra (céntimos por unidad) = coste total / unidades totales.
+ * Cuenta unidades exactas o, si no hay, importe/precio. Si hay `initial_units > 0`, suma también el inicial.
+ */
+export function avgBuyPrice(
+  contribs: ContribLot[],
+  initial?: { amount: number; units: number | null },
+): number | null {
   let paid = 0;
   let units = 0;
+  if (initial && initial.units != null && initial.units > 0) {
+    paid += initial.amount;
+    units += initial.units;
+  }
   for (const c of contribs) {
-    const u = unitsFor(c.amount, c.price);
+    const u = contribUnits(c);
     if (u === null) continue;
     paid += c.amount;
     units += u;
@@ -255,9 +280,24 @@ export function avgBuyPrice(contribs: { amount: number; price: number | null }[]
   return units > 0 ? Math.round(paid / units) : null;
 }
 
-/** Valor con precio de mercado: unidades (aportaciones con precio de compra) × precio actual + lo que no tiene precio, a coste. */
-export const autoValue = (i: { initial: number; unpriced: number; units: number }, quoteCents: number): number =>
-  Math.round(i.units * quoteCents) + i.initial + i.unpriced;
+/** Unidades de las aportaciones + unidades iniciales (si hay). */
+export function investmentTotalUnits(i: { units: number; initial_units?: number | null }): number {
+  return i.units + (i.initial_units != null && i.initial_units > 0 ? i.initial_units : 0);
+}
+
+/** Importe que, con ticker, sigue a coste: inicial sin unidades + aportaciones sin unidades ni precio. */
+export function investmentCostOnly(i: { initial: number; initial_units?: number | null; unpriced: number }): number {
+  return (i.initial_units == null ? i.initial : 0) + i.unpriced;
+}
+
+/**
+ * Valor con precio de mercado: (unidades de aportaciones + unidades iniciales) × precio actual
+ * + inicial a coste solo si no hay unidades iniciales + aportaciones sin unidades ni precio, a coste.
+ */
+export const autoValue = (
+  i: { initial: number; unpriced: number; units: number; initial_units?: number | null },
+  quoteCents: number,
+): number => Math.round(investmentTotalUnits(i) * quoteCents) + investmentCostOnly(i);
 
 // --- Patrimonio ---
 
@@ -280,6 +320,7 @@ export function investmentCurrentValue(inv: {
   ticker: string | null;
   quote_cents: number | null;
   initial: number;
+  initial_units?: number | null;
   unpriced: number;
   units: number;
   current_value: number;

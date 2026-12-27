@@ -57,6 +57,13 @@ test('investmentCurrentValue: ticker con cotización usa precio de mercado', () 
   );
 });
 
+test('investmentCurrentValue: initial_units se valoran a mercado, no a coste', () => {
+  assert.equal(
+    investmentCurrentValue(inv({ ticker: 'NVDA', quote_cents: 5000, initial: 1000, initial_units: 2, unpriced: 0, units: 4 })),
+    30000,
+  );
+});
+
 test('investmentCurrentValue: ticker sin cotización cae a valoración manual o aportado', () => {
   assert.equal(investmentCurrentValue(inv({ ticker: 'NVDA', quote_cents: null })), 1500);
   assert.equal(
@@ -160,6 +167,14 @@ test('patrimonioTotal: ahorros + inversiones + banco; no resta deudas', () => {
   const debtsIgnored = 50000;
   assert.equal(patrimonioTotal(1000, 2000, 3000), 6000);
   assert.notEqual(patrimonioTotal(1000, 2000, 3000), 6000 - debtsIgnored);
+});
+
+test('patrimonio: inversión con unidades exactas entra por investmentCurrentValue', () => {
+  const investments = investmentsTotal([
+    inv({ ticker: 'VWCE', quote_cents: 10000, initial: 20000, initial_units: 2, unpriced: 0, units: 0.5, contrib: 5000 }),
+  ]);
+  assert.equal(investments, 25000); // 2,5 uds × 100 €
+  assert.equal(patrimonioTotal(10000, investments, 5000), 40000);
 });
 
 test('patrimonio sin movimientos mensuales: iniciales de ahorro, inversión y banco', () => {

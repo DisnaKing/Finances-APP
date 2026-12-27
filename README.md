@@ -75,6 +75,16 @@ npx eas-cli update --channel preview
 
 La app descarga la actualización al abrirse. Solo hay que volver a compilar el APK si se añade una dependencia nativa o se cambia la versión en `app.json`.
 
+### Publicar actualizaciones desde GitHub
+
+Cada push o merge a la rama `produccion` publica una actualización OTA en el canal `production` de EAS (el mismo que usa el perfil `production` de `eas.json`).
+
+1. Crea un token en [expo.dev/settings/access-tokens](https://expo.dev/settings/access-tokens).
+2. En GitHub: **Settings → Secrets and variables → Actions → New repository secret**. Nombre: `EXPO_TOKEN`. Valor: el token.
+3. Haz push o merge a `produccion`. El workflow ejecuta typecheck y tests y, si pasan, publica con `eas update`.
+
+También se puede lanzar a mano desde **Actions** en GitHub. El APK tiene que estar compilado con el canal `production` para recibir estas actualizaciones.
+
 ### Si `npx eas-cli` se queda colgado
 
 En algunas redes (oficinas, wifi públicas) el firewall corta la descarga de paquetes de npm y `npx eas-cli` no llega a arrancar. Prueba desde otra conexión (casa, datos del móvil).

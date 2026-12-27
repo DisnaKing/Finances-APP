@@ -296,7 +296,7 @@ export const investmentsTotal = (
   invs: Parameters<typeof investmentCurrentValue>[0][],
 ): number => sum(invs.map(investmentCurrentValue));
 
-/** Saldo inicial guardado en settings (céntimos como texto). Ausente o inválido → 0. */
+/** Offset interno de la cuenta (`settings.bank_initial`, céntimos como texto). Puede ser negativo. Ausente o inválido → 0. */
 export function parseBankInitial(raw: string | undefined | null): number {
   if (raw == null || raw === '') return 0;
   if (!/^-?\d+$/.test(raw)) return 0;
@@ -304,8 +304,15 @@ export function parseBankInitial(raw: string | undefined | null): number {
   return Number.isSafeInteger(n) ? n : 0;
 }
 
-/** Cuenta del banco: saldo inicial editable + restante acumulado de todos los meses. */
+/** Cuenta del banco: offset interno + restante acumulado de todos los meses. */
 export const bankBalance = (initial: number, remaining: number): number => initial + remaining;
+
+/**
+ * Calibra el offset para que `bankBalance(offset, remaining) === desiredBalance`.
+ * El usuario introduce el saldo de hoy; el offset puede quedar negativo.
+ */
+export const calibrateBankInitial = (desiredBalance: number, remaining: number): number =>
+  desiredBalance - remaining;
 
 /** Patrimonio total (solo activos): ahorros + inversiones + cuenta del banco. No resta deudas. */
 export const patrimonioTotal = (savings: number, investments: number, bank: number): number =>

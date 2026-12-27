@@ -1,5 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { billVisible, parseBankInitial, reactivationPlan, type MonthInput } from '@/src/lib/calc';
+import { billVisible, monthSummary, parseBankInitial, reactivationPlan, yearSummary, type MonthInput } from '@/src/lib/calc';
 import { norm, validateBackup, type ImportPlan } from '@/src/lib/importXlsx';
 import { addMonths, currentMonth, monthOf, monthRange, today } from '@/src/lib/month';
 
@@ -378,6 +378,17 @@ export async function dataYears(db: SQLiteDatabase): Promise<[number, number] | 
   return r?.a && r.b ? [Number(r.a), Number(r.b)] : null;
 }
 
+/** Restante acumulado de todos los meses con datos (misma cifra que Totales → Total). */
+export async function accumulatedRemaining(db: SQLiteDatabase): Promise<number> {
+  const range = await dataYears(db);
+  if (!range) return 0;
+  let remaining = 0;
+  for (let y = range[0]; y <= range[1]; y++) {
+    remaining += yearSummary((await yearInputs(db, y)).map(monthSummary)).total.remaining;
+  }
+  return remaining;
+}
+
 // --- Ajustes: escritura ---
 
 const setSetting = (db: SQLiteDatabase, key: string, value: string) =>
@@ -385,7 +396,7 @@ const setSetting = (db: SQLiteDatabase, key: string, value: string) =>
 
 export const setCurrency = (db: SQLiteDatabase, currency: string) => write(() => setSetting(db, 'currency', currency));
 
-/** Saldo inicial de la cuenta del banco, en céntimos enteros. */
+/** Offset interno de la cuenta del banco, en céntimos enteros (puede ser negativo). */
 export const setBankInitial = (db: SQLiteDatabase, cents: number) =>
   write(() => setSetting(db, 'bank_initial', String(Math.trunc(cents))));
 
@@ -479,7 +490,7 @@ export const restoreBackup = (db: SQLiteDatabase, json: unknown) =>
         if (!cols.length) continue;
         await db.runAsync(`INSERT INTO ${t} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, ...cols.map((c) => row[c]));
       }
-    // Copias anteriores a v6 no traen el saldo inicial: se deja a 0.
+    // Copias anteriores a v6 no traen el offset de la cuenta: se deja a 0.
     await db.runAsync("INSERT OR IGNORE INTO settings (key, value) VALUES ('bank_initial', '0')");
     await db.runAsync("INSERT OR IGNORE INTO settings (key, value) VALUES ('currency', '€')");
   });

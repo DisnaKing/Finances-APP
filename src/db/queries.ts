@@ -1,5 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { billVisible, reactivationPlan, type MonthInput } from '@/src/lib/calc';
+import { billVisible, parseBankInitial, reactivationPlan, type MonthInput } from '@/src/lib/calc';
 import { norm, validateBackup, type ImportPlan } from '@/src/lib/importXlsx';
 import { addMonths, currentMonth, monthOf, monthRange, today } from '@/src/lib/month';
 
@@ -42,10 +42,10 @@ export type Expense = {
 
 // --- Ajustes y categorías ---
 
-export async function getSettings(db: SQLiteDatabase): Promise<{ currency: string }> {
+export async function getSettings(db: SQLiteDatabase): Promise<{ currency: string; bankInitial: number }> {
   const rows = await db.getAllAsync<{ key: string; value: string }>('SELECT key, value FROM settings');
   const s = Object.fromEntries(rows.map((r) => [r.key, r.value]));
-  return { currency: s.currency ?? '€' };
+  return { currency: s.currency ?? '€', bankInitial: parseBankInitial(s.bank_initial) };
 }
 
 export const listCategories = (db: SQLiteDatabase) =>
@@ -385,6 +385,10 @@ const setSetting = (db: SQLiteDatabase, key: string, value: string) =>
 
 export const setCurrency = (db: SQLiteDatabase, currency: string) => write(() => setSetting(db, 'currency', currency));
 
+/** Saldo inicial de la cuenta del banco, en céntimos enteros. */
+export const setBankInitial = (db: SQLiteDatabase, cents: number) =>
+  write(() => setSetting(db, 'bank_initial', String(Math.trunc(cents))));
+
 // Nombre repetido: lanza (UNIQUE) y el llamador lo muestra junto al campo.
 // category.kind sigue en el esquema (NOT NULL, heredado del 50/30/20) pero ya no se usa: se guarda 'needs'.
 export const addCategory = (db: SQLiteDatabase, name: string) =>
@@ -475,6 +479,9 @@ export const restoreBackup = (db: SQLiteDatabase, json: unknown) =>
         if (!cols.length) continue;
         await db.runAsync(`INSERT INTO ${t} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, ...cols.map((c) => row[c]));
       }
+    // Copias anteriores a v6 no traen el saldo inicial: se deja a 0.
+    await db.runAsync("INSERT OR IGNORE INTO settings (key, value) VALUES ('bank_initial', '0')");
+    await db.runAsync("INSERT OR IGNORE INTO settings (key, value) VALUES ('currency', '€')");
   });
 
 /** Movimientos para el CSV: [fecha, tipo, concepto, categoría/destino, importe en céntimos]. */

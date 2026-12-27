@@ -137,6 +137,7 @@ export default function Ajustes() {
   const db = useSQLiteContext();
   const c = useTheme().colors;
   const [cur, setCur] = useState('€');
+  const [bank, setBank] = useState('');
   const [cats, setCats] = useState<q.Category[]>([]);
   const [bills, setBills] = useState<Bill[]>([]);
   const [dlg, setDlg] = useState<Dlg>(null);
@@ -156,6 +157,7 @@ export default function Ajustes() {
       const [st, cs, bs] = await Promise.all([q.getSettings(db), q.listCategories(db), q.listAllBills(db)]);
       if (n !== seq.current) return; // llegó otra carga más reciente
       setCur(st.currency);
+      setBank(centsToInput(st.bankInitial));
       setCats(cs);
       setBills(bs);
       setLoaded(true);
@@ -174,12 +176,16 @@ export default function Ajustes() {
 
   const curOk = cur.trim().length >= 1 && cur.trim().length <= 4;
   const curErr = curOk ? undefined : 'De 1 a 4 caracteres';
+  const bankN = bank.trim() === '' ? 0 : parseAmount(bank);
+  const bankErr = bank.trim() !== '' && bankN === null ? 'Importe no válido' : undefined;
   const edit = (f: () => void) => { setSaved(false); f(); };
   const saveGeneral = () =>
     run(async () => {
-      if (curErr) return;
+      if (curErr || bankN === null) return;
       await q.setCurrency(db, cur.trim());
+      await q.setBankInitial(db, bankN);
       setSaved(true);
+      await load();
     });
 
   const exportAs = (what: 'json' | 'csv') =>
@@ -286,7 +292,9 @@ export default function Ajustes() {
         <HelperText type="error" visible={loadErr}>No se pudieron cargar los ajustes.</HelperText>
         <TextInput mode="outlined" dense label="Moneda" value={cur} onChangeText={(t) => edit(() => setCur(t))} error={!!curErr} maxLength={4} autoCorrect={false} />
         <HelperText type="error" visible={!!curErr}>{curErr}</HelperText>
-        <Button mode="contained" onPress={saveGeneral} disabled={busy || !loaded || !!curErr}>Guardar</Button>
+        <AmountField label="Saldo inicial de la cuenta del banco" value={bank} onChange={(t) => edit(() => setBank(t))} error={bankErr} />
+        <HelperText type="info">Dinero que había en el banco antes de usar la app. El patrimonio lo suma al restante acumulado.</HelperText>
+        <Button mode="contained" onPress={saveGeneral} disabled={busy || !loaded || !!curErr || bankN === null}>Guardar</Button>
         {saved && <HelperText type="info" visible>Guardado.</HelperText>}
 
         <Divider style={styles.div} />

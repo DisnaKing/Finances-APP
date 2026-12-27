@@ -39,10 +39,10 @@ src/
 tests/                  *.test.ts + fixtures del Excel (no se suben a EAS)
 ```
 
-## Esquema SQLite (v5)
+## Esquema SQLite (v6)
 ```sql
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
--- keys: currency('€')
+-- keys: currency('€'), bank_initial('0')  -- v6: saldo inicial de la cuenta del banco, en céntimos
 
 CREATE TABLE category (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE,
   kind TEXT NOT NULL CHECK (kind IN ('needs','wants')), sort INTEGER NOT NULL DEFAULT 0);
@@ -120,6 +120,12 @@ Deuda (d), `r = annual_rate/100/12`, `cur` = mes en curso, `start` = mes de `sta
 Anual (año Y): por cada mes, `income, spent, saved, invested, debtPaid, remaining`; fila total = sumas.
 
 Total (toda la vida de la app): una fila por año con movimientos (`yearSummary(...).total`) y, arriba, `grandTotal` = suma de los años. Mismas columnas que Anual.
+
+Patrimonio total (solo activos; no resta deudas) = valor actual de ahorros + valor actual de inversiones + saldo de la cuenta del banco.
+- Ahorros: Σ (`initial + aportaciones + interés abonado`) de cada meta, igual que la pestaña Ahorro.
+- Inversiones: Σ valor actual de cada activo (cotización de mercado si hay ticker y precio; si no, valoración manual o lo aportado), igual que la pestaña Inversión.
+- Cuenta del banco: `settings.bank_initial` (céntimos, editable) + `grandTotal.remaining`.
+El patrimonio se muestra aunque aún no haya movimientos mensuales.
 
 ## Entrada de importes (`src/lib/money.ts`)
 - `parseAmount("1,8+1+1.2") → 400` céntimos. Admite `+ - * /`, paréntesis, coma o punto decimal, espacios, `=` inicial opcional. Parser propio (sin `eval`/`Function`). Inválido → `null`. Redondeo a céntimo al final.

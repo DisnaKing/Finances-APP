@@ -53,6 +53,9 @@ export default function TabsLayout() {
       screenOptions={{
         tabBarActiveTintColor: colors.onSurface,
         tabBarInactiveTintColor: colors.onSurfaceVariant,
+        // En viewports anchos (≥768) react-navigation pone la etiqueta al lado del icono;
+        // la píldora MD3 está pensada para icono encima de la etiqueta.
+        tabBarLabelPosition: 'below-icon',
         tabBarStyle: {
           backgroundColor: colors.navBar,
           borderTopColor: colors.outlineVariant,

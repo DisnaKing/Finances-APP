@@ -237,8 +237,9 @@ export type Investment = {
   ticker: string | null; // símbolo de mercado (p. ej. NVDA); null = valoración manual
   quote_cents: number | null; // último precio por unidad, en la moneda de la app
   quote_at: string | null; // ISO de la última consulta
-  units: number; // Σ importe / precio de compra de las aportaciones con precio
-  unpriced: number; // Σ importe de las aportaciones sin precio de compra
+  initial_units: number | null; // participaciones del monto inicial; NULL = el inicial cuenta a coste
+  units: number; // Σ unidades de las aportaciones (exactas, o importe / precio)
+  unpriced: number; // Σ importe de las aportaciones sin unidades ni precio de compra
 };
 export type Contribution = {
   id: number;
@@ -247,6 +248,7 @@ export type Contribution = {
   target_id: number;
   amount: number;
   price: number | null; // precio de compra por unidad (céntimos); NULL = sin registrar
+  units: number | null; // participaciones exactas; NULL = derivar de amount/price
   target_name: string | null;
 };
 
@@ -284,21 +286,26 @@ export const listInvestments = (db: SQLiteDatabase) =>
   db.getAllAsync<Investment>(`SELECT *, ${contribSum('investment', 'investment')},
     (SELECT COALESCE(SUM(c.amount), 0) FROM contribution c WHERE c.kind = 'investment' AND c.target_id = investment.id
        AND investment.value_date IS NOT NULL AND c.date > investment.value_date) AS contrib_after
-    ,(SELECT COALESCE(SUM(CASE WHEN c.price > 0 THEN c.amount * 1.0 / c.price END), 0) FROM contribution c
+    ,(SELECT COALESCE(SUM(CASE
+         WHEN c.units IS NOT NULL AND c.units > 0 THEN c.units
+         WHEN c.price IS NOT NULL AND c.price > 0 THEN c.amount * 1.0 / c.price
+         ELSE 0 END), 0) FROM contribution c
        WHERE c.kind = 'investment' AND c.target_id = investment.id) AS units,
-    (SELECT COALESCE(SUM(CASE WHEN c.price IS NULL OR c.price <= 0 THEN c.amount ELSE 0 END), 0) FROM contribution c
+    (SELECT COALESCE(SUM(CASE
+         WHEN (c.units IS NULL OR c.units <= 0) AND (c.price IS NULL OR c.price <= 0) THEN c.amount
+         ELSE 0 END), 0) FROM contribution c
        WHERE c.kind = 'investment' AND c.target_id = investment.id) AS unpriced
     FROM investment ORDER BY id`);
 
-export const addInvestment = (db: SQLiteDatabase, name: string, initial: number, monthly: number, ticker: string | null) =>
-  write(() => db.runAsync('INSERT INTO investment (name, initial, monthly, ticker) VALUES (?, ?, ?, ?)', name, initial, monthly, ticker));
+export const addInvestment = (db: SQLiteDatabase, name: string, initial: number, monthly: number, ticker: string | null, initial_units: number | null = null) =>
+  write(() => db.runAsync('INSERT INTO investment (name, initial, monthly, ticker, initial_units) VALUES (?, ?, ?, ?, ?)', name, initial, monthly, ticker, initial_units));
 
 // Si cambia el ticker se descarta el precio anterior (era de otro activo).
-export const updateInvestment = (db: SQLiteDatabase, id: number, name: string, initial: number, monthly: number, ticker: string | null) =>
+export const updateInvestment = (db: SQLiteDatabase, id: number, name: string, initial: number, monthly: number, ticker: string | null, initial_units: number | null = null) =>
   write(() =>
     db.runAsync(
-      'UPDATE investment SET name = ?, initial = ?, monthly = ?, quote_cents = CASE WHEN ticker IS ? THEN quote_cents END, quote_at = CASE WHEN ticker IS ? THEN quote_at END, ticker = ? WHERE id = ?',
-      name, initial, monthly, ticker, ticker, ticker, id,
+      'UPDATE investment SET name = ?, initial = ?, monthly = ?, initial_units = ?, quote_cents = CASE WHEN ticker IS ? THEN quote_cents END, quote_at = CASE WHEN ticker IS ? THEN quote_at END, ticker = ? WHERE id = ?',
+      name, initial, monthly, initial_units, ticker, ticker, ticker, id,
     ),
   );
 
@@ -326,11 +333,11 @@ export const listContributions = (db: SQLiteDatabase, kind: ContribKind, targetI
     ...(targetId === undefined ? [kind] : [kind, targetId]),
   );
 
-export const addContribution = (db: SQLiteDatabase, kind: ContribKind, targetId: number, date: string, amount: number, price: number | null = null) =>
-  write(() => db.runAsync('INSERT INTO contribution (date, kind, target_id, amount, price) VALUES (?, ?, ?, ?, ?)', date, kind, targetId, amount, price));
+export const addContribution = (db: SQLiteDatabase, kind: ContribKind, targetId: number, date: string, amount: number, price: number | null = null, units: number | null = null) =>
+  write(() => db.runAsync('INSERT INTO contribution (date, kind, target_id, amount, price, units) VALUES (?, ?, ?, ?, ?, ?)', date, kind, targetId, amount, price, units));
 
-export const updateContribution = (db: SQLiteDatabase, id: number, date: string, amount: number, price: number | null = null) =>
-  write(() => db.runAsync('UPDATE contribution SET date = ?, amount = ?, price = ? WHERE id = ?', date, amount, price, id));
+export const updateContribution = (db: SQLiteDatabase, id: number, date: string, amount: number, price: number | null = null, units: number | null = null) =>
+  write(() => db.runAsync('UPDATE contribution SET date = ?, amount = ?, price = ?, units = ? WHERE id = ?', date, amount, price, units, id));
 
 export const deleteContribution = (db: SQLiteDatabase, id: number) => write(() => db.runAsync('DELETE FROM contribution WHERE id = ?', id));
 

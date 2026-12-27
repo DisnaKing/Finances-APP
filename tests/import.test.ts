@@ -263,6 +263,9 @@ test('validateBackup: números no finitos o no enteros, y ajustes que faltan', (
   assert.throws(() => validateBackup(t([{ x: Infinity }]), T, 1));
   assert.throws(() => validateBackup(t([{ x: 1.5 }]), T, 1));
   assert.doesNotThrow(() => validateBackup(t([{ annual_rate: 0.05 }]), T, 1));
+  assert.doesNotThrow(() => validateBackup(t([{ interest_rate: 1.5 }]), T, 1));
+  assert.doesNotThrow(() => validateBackup(t([{ units: 2.34812 }]), T, 1));
+  assert.doesNotThrow(() => validateBackup(t([{ initial_units: 1.5 }]), T, 1));
   const set = (keys: string[]) => ({ ...ok, tables: { settings: keys.map((key) => ({ key, value: '1' })) } });
   assert.doesNotThrow(() => validateBackup(set(['currency']), ['settings'], 1));
   assert.throws(() => validateBackup(set([]), ['settings'], 1), /Falta el ajuste/);

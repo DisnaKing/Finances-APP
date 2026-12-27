@@ -328,8 +328,10 @@ export function validateBackup(json: unknown, tables: readonly string[], maxSche
     for (const row of rows) {
       if (!row || typeof row !== 'object' || Array.isArray(row)) throw new Error(`Fila inválida en "${t}"`);
       for (const [k, v] of Object.entries(row)) {
-        // La clave acaba en una sentencia SQL: solo identificadores. Importes en céntimos = enteros (annual_rate e interest_rate son REAL).
-        const okNum = typeof v === 'number' && Number.isFinite(v) && (k === 'annual_rate' || k === 'interest_rate' || Number.isInteger(v));
+        // La clave acaba en una sentencia SQL: solo identificadores. Importes en céntimos = enteros
+        // (annual_rate, interest_rate, units e initial_units son REAL).
+        const real = k === 'annual_rate' || k === 'interest_rate' || k === 'units' || k === 'initial_units';
+        const okNum = typeof v === 'number' && Number.isFinite(v) && (real || Number.isInteger(v));
         if (!/^\w+$/.test(k) || !(v === null || typeof v === 'string' || okNum)) throw new Error(`Dato inválido en "${t}"`);
       }
     }

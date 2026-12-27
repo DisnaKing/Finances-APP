@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseAmount, formatMoney, centsToInput, insertAt, formatPct } from '../src/lib/money.ts';
+import { parseAmount, formatMoney, centsToInput, insertAt, formatPct, parseUnits, unitsToInput, formatUnits } from '../src/lib/money.ts';
 
 test('parseAmount válidos', () => {
   const cases: [string, number][] = [
@@ -54,6 +54,14 @@ test('insertAt: cursor, selección y límites', () => {
   assert.deepEqual(insertAt('1234', '(', 3, 1), { text: '1(4', pos: 2 }); // selección invertida
   assert.deepEqual(insertAt('', '(', 0, 0), { text: '(', pos: 1 });
   assert.deepEqual(insertAt('12', '+', 9, 9), { text: '12+', pos: 3 }); // fuera de rango
+});
+
+test('parseUnits / unitsToInput / formatUnits', () => {
+  assert.equal(parseUnits('2,34812'), 2.34812);
+  assert.equal(parseUnits('2.34812'), 2.34812);
+  assert.equal(unitsToInput(2.34812), '2,34812');
+  assert.equal(formatUnits(2.34812), '2,34812');
+  assert.equal(parseUnits('1.234,5'), null); // no es un campo de importe
 });
 
 test('formatPct', () => {

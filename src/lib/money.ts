@@ -86,6 +86,30 @@ export function insertAt(text: string, ins: string, start: number, end: number):
   return { text: text.slice(0, a) + ins + text.slice(b), pos: a + ins.length };
 }
 
+/**
+ * Unidades / participaciones: "2,34812" o "2.34812". Sin miles ni expresiones.
+ * Vacío o inválido → null. Admite 0; el llamador decide si 0 vale.
+ */
+export function parseUnits(input: string): number | null {
+  const s = input.trim().replace(/\s+/g, '');
+  if (!s || !/^(?:\d+[.,]?\d*|[.,]\d+)$/.test(s)) return null;
+  const n = Number(s.replace(',', '.'));
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+/** 2.34812 → "2,34812" (hasta 8 decimales, sin ceros de más). */
+export function unitsToInput(n: number): string {
+  if (!Number.isFinite(n)) return '';
+  const s = n.toFixed(8).replace(/\.?0+$/, '');
+  return (s === '' || s === '-' ? '0' : s).replace('.', ',');
+}
+
+/** Unidades para mostrar: es-ES, hasta 6 decimales. */
+export function formatUnits(n: number): string {
+  if (!Number.isFinite(n)) return '—';
+  return n.toLocaleString('es-ES', { maximumFractionDigits: 6 });
+}
+
 /** 0.083 → "+8,3 %" ; -0.0001 → "0,0 %" ; signed=false → sin "+" (p. ej. progreso). Redondea a 1 decimal. */
 export function formatPct(x: number, signed = true): string {
   if (!Number.isFinite(x)) return '—';

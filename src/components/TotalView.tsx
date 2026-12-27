@@ -12,6 +12,7 @@ import { onQuotesUpdated } from '@/src/db/quotesSync';
 import {
   accruedInterest,
   bankBalance,
+  calibrateBankInitial,
   grandTotal,
   investmentsTotal,
   monthSummary,
@@ -28,9 +29,9 @@ const COL_W = 92;
 const HEAD = ['Año', 'Ingresos', 'Gastado', 'Ahorro+Inv.', 'Deuda', 'Restante'];
 const parse = (t: string) => (t.trim() === '' ? 0 : parseAmount(t)); // vacío = 0
 
-function BankInitialDialog(p: { initial: number; onClose: (changed: boolean) => void }) {
+function BankBalanceDialog(p: { current: number; onClose: (changed: boolean) => void }) {
   const db = useSQLiteContext();
-  const [value, setValue] = useState(centsToInput(p.initial));
+  const [value, setValue] = useState(centsToInput(p.current));
   const [busy, run] = useGuard();
   const kb = useKeyboardHeight();
   const n = parse(value);
@@ -38,18 +39,19 @@ function BankInitialDialog(p: { initial: number; onClose: (changed: boolean) => 
   const save = () => {
     if (!ok) return;
     return run(async () => {
-      await q.setBankInitial(db, n);
+      const remaining = await q.accumulatedRemaining(db);
+      await q.setBankInitial(db, calibrateBankInitial(n, remaining));
       p.onClose(true);
     }, true);
   };
   return (
     <Dialog visible onDismiss={() => p.onClose(false)} style={{ marginBottom: kb }}>
-      <Dialog.Title>Saldo inicial del banco</Dialog.Title>
+      <Dialog.Title>Saldo actual del banco</Dialog.Title>
       <Dialog.ScrollArea>
         <ScrollView keyboardShouldPersistTaps="handled">
-          <AmountField label="Saldo inicial" value={value} onChange={setValue} />
+          <AmountField label="Saldo actual del banco" value={value} onChange={setValue} signed />
           <HelperText type="info">
-            Es el dinero que había en la cuenta antes de usar la app. El saldo actual suma el restante acumulado de todos los meses.
+            Escribe el saldo que tienes hoy en el banco. A partir de ahora se actualizará solo con tus movimientos.
           </HelperText>
         </ScrollView>
       </Dialog.ScrollArea>
@@ -153,13 +155,13 @@ export function TotalView() {
                   <Text variant="labelMedium" style={{ color: c.onHeroMuted }}>Cuenta del banco</Text>
                   <FitText size={24} style={[styles.bold, { color: bank < 0 ? c.heroError : c.onHero }]}>{m(bank)}</FitText>
                   <Text variant="bodySmall" style={{ color: c.onHeroMuted }}>
-                    Saldo inicial {m(bankInitial)} + restante {m(total.remaining)}
+                    Se actualiza automáticamente con los movimientos
                   </Text>
                 </View>
                 <Button
                   compact
                   textColor={c.heroAccent}
-                  accessibilityLabel="Editar saldo inicial del banco"
+                  accessibilityLabel="Editar saldo actual del banco"
                   onPress={() => setEditBank(true)}
                 >
                   Editar
@@ -214,8 +216,8 @@ export function TotalView() {
       </ScrollView>
       <Portal>
         {editBank && (
-          <BankInitialDialog
-            initial={bankInitial}
+          <BankBalanceDialog
+            current={bank}
             onClose={(changed) => {
               setEditBank(false);
               if (changed) load();

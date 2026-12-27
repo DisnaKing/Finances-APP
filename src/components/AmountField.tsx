@@ -2,7 +2,13 @@ import { View } from 'react-native';
 import { HelperText, TextInput } from 'react-native-paper';
 import { parseAmount } from '@/src/lib/money';
 
-export function AmountField(p: { label: string; value: string; onChange: (v: string) => void; error?: string }) {
+export function AmountField(p: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  error?: string;
+  signed?: boolean; // teclado con signo, para saldos que pueden ser negativos
+}) {
   const bad = p.value.trim() !== '' && parseAmount(p.value) === null;
   const msg = bad ? 'Importe no válido' : p.error;
   return (
@@ -14,7 +20,7 @@ export function AmountField(p: { label: string; value: string; onChange: (v: str
         value={p.value}
         onChangeText={p.onChange}
         error={!!msg}
-        keyboardType="decimal-pad"
+        keyboardType={p.signed ? 'numbers-and-punctuation' : 'decimal-pad'}
         autoCorrect={false}
         autoCapitalize="none"
       />

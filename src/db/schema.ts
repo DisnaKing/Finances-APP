@@ -5,8 +5,9 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 // v4: savings_goal.start_date = fecha de creación (el monto inicial rinde desde ese día; NULL = desde la 1.ª aportación).
 // v5: investment.ticker (símbolo de mercado), quote_cents (último precio por unidad en la moneda de la app), quote_at (ISO).
 // v6: settings.bank_initial = offset interno de la cuenta del banco, en céntimos (texto; 0 por defecto; puede ser negativo).
-// Para v7: añadir `if (v < 7) { ... }` y subir LATEST.
-const LATEST = 6;
+// v7: investment.initial_units (participaciones del monto inicial) y contribution.units (participaciones exactas de la aportación).
+// Para v8: añadir `if (v < 8) { ... }` y subir LATEST.
+const LATEST = 7;
 
 const V1 = `
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -92,6 +93,10 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
     }
     if (v < 6) {
       await db.runAsync("INSERT OR IGNORE INTO settings (key, value) VALUES ('bank_initial', '0')");
+    }
+    if (v < 7) {
+      await db.execAsync('ALTER TABLE investment ADD COLUMN initial_units REAL');
+      await db.execAsync('ALTER TABLE contribution ADD COLUMN units REAL');
     }
     await db.execAsync(`PRAGMA user_version = ${LATEST}`);
   });

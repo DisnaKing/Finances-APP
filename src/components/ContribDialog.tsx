@@ -5,11 +5,12 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { AmountField } from '@/src/components/AmountField';
 import { ConfirmDialog } from '@/src/components/ConfirmDialog';
 import { DateField, validDate } from '@/src/components/DateField';
+import { UnitsField } from '@/src/components/UnitsField';
 import { useGuard } from '@/src/components/useGuard';
 import { useKeyboardHeight } from '@/src/components/useKeyboardHeight';
 import * as q from '@/src/db/queries';
-import { unitsFor } from '@/src/lib/calc';
-import { centsToInput, parseAmount } from '@/src/lib/money';
+import { contribUnits, priceFromUnits, unitsFor } from '@/src/lib/calc';
+import { centsToInput, formatMoney, formatUnits, parseAmount, parseUnits, unitsToInput } from '@/src/lib/money';
 import { today } from '@/src/lib/month';
 
 /** Aportar/pagar (c = null) o editar/borrar un registro de una meta, inversión o deuda. */
@@ -28,6 +29,15 @@ export function ContribDialog(p: {
   const [amount, setAmount] = useState(c ? centsToInput(c.amount) : p.defaultAmount ? centsToInput(p.defaultAmount) : '');
   const [date, setDate] = useState(c?.date ?? today());
   const [price, setPrice] = useState(c?.price != null ? centsToInput(c.price) : '');
+  const [units, setUnits] = useState(() => {
+    if (c?.units != null && c.units > 0) return unitsToInput(c.units);
+    const derived = c ? contribUnits(c) : null;
+    return derived !== null && c?.price != null ? unitsToInput(derived) : '';
+  });
+  // Qué campo manda: unidades exactas (bróker) o precio de compra (se derivan las unidades).
+  const [src, setSrc] = useState<'units' | 'price' | null>(
+    c?.units != null && c.units > 0 ? 'units' : c?.price != null ? 'price' : null,
+  );
   const [busy, run] = useGuard();
   const [askDel, setAskDel] = useState(false);
   const kb = useKeyboardHeight();
@@ -35,15 +45,65 @@ export function ContribDialog(p: {
   const debt = p.kind === 'debt';
   const inv = p.kind === 'investment';
   const pr = price.trim() === '' ? null : parseAmount(price); // vacío = sin precio
+  const un = units.trim() === '' ? null : parseUnits(units);
   const errP = price.trim() !== '' && (pr === null || pr <= 0) ? 'Indica un precio mayor que 0' : undefined;
-  const units = a !== null && pr !== null ? unitsFor(a, pr) : null;
-  const ok = a !== null && a > 0 && validDate(date) && (p.minDate === undefined || date >= p.minDate) && !errP && !busy;
+  const errU = units.trim() !== '' && (un === null || un <= 0) ? 'Indica unidades mayores que 0' : undefined;
+  const derivedUnits = a !== null && pr !== null && pr > 0 ? unitsFor(a, pr) : null;
+  const impliedPrice = a !== null && un !== null && un > 0 ? priceFromUnits(a, un) : null;
+  const ok =
+    a !== null &&
+    a > 0 &&
+    validDate(date) &&
+    (p.minDate === undefined || date >= p.minDate) &&
+    !errP &&
+    !errU &&
+    !busy;
+  const onAmount = (t: string) => {
+    setAmount(t);
+    const na = parseAmount(t);
+    if (!inv || na === null || na <= 0) return;
+    if (src === 'units' && un !== null && un > 0) {
+      const ip = priceFromUnits(na, un);
+      if (ip !== null) setPrice(centsToInput(ip));
+    } else if (src === 'price' && pr !== null && pr > 0) {
+      const du = unitsFor(na, pr);
+      if (du !== null) setUnits(unitsToInput(du));
+    }
+  };
+  const onUnits = (t: string) => {
+    setUnits(t);
+    setSrc(t.trim() === '' ? (price.trim() === '' ? null : 'price') : 'units');
+    const nu = t.trim() === '' ? null : parseUnits(t);
+    if (a !== null && a > 0 && nu !== null && nu > 0) {
+      const ip = priceFromUnits(a, nu);
+      if (ip !== null) setPrice(centsToInput(ip));
+    }
+  };
+  const onPrice = (t: string) => {
+    setPrice(t);
+    setSrc(t.trim() === '' ? (units.trim() === '' ? null : 'units') : 'price');
+    const np = t.trim() === '' ? null : parseAmount(t);
+    if (a !== null && a > 0 && np !== null && np > 0) {
+      const du = unitsFor(a, np);
+      if (du !== null) setUnits(unitsToInput(du));
+    }
+  };
   const save = () => {
-    if (!ok) return;
+    if (!ok || a === null) return;
     return run(async () => {
-      const pc = inv ? pr : null;
-      if (c) await q.updateContribution(db, c.id, date, a, pc);
-      else await q.addContribution(db, p.kind, p.targetId, date, a, pc);
+      let pc: number | null = null;
+      let uc: number | null = null;
+      if (inv) {
+        if (src === 'units' && un !== null && un > 0) {
+          uc = un;
+          pc = pr !== null && pr > 0 ? pr : impliedPrice;
+        } else if (pr !== null && pr > 0) {
+          pc = pr;
+          uc = null; // se derivan de importe / precio, como hasta ahora
+        }
+      }
+      if (c) await q.updateContribution(db, c.id, date, a, pc, uc);
+      else await q.addContribution(db, p.kind, p.targetId, date, a, pc, uc);
       p.onClose(true);
     }, true);
   };
@@ -53,10 +113,21 @@ export function ContribDialog(p: {
       <Dialog.Title>{debt ? (c ? 'Editar pago' : `Pagar ${p.title}`) : c ? 'Editar aportación' : `Aportar a ${p.title}`}</Dialog.Title>
       <Dialog.ScrollArea>
         <ScrollView keyboardShouldPersistTaps="handled">
-          <AmountField label="Importe" value={amount} onChange={setAmount} />
+          <AmountField label="Importe" value={amount} onChange={onAmount} />
           <DateField value={date} onChange={setDate} min={p.minDate} />
-          {inv && <AmountField label="Precio de compra por unidad (opcional)" value={price} onChange={setPrice} error={errP} />}
-          {inv && units !== null && <HelperText type="info">≈ {units.toLocaleString('es-ES', { maximumFractionDigits: 6 })} unidades</HelperText>}
+          {inv && <UnitsField label="Unidades (opcional)" value={units} onChange={onUnits} error={errU} />}
+          {inv && <AmountField label="Precio de compra por unidad (opcional)" value={price} onChange={onPrice} error={errP} />}
+          {inv && src === 'units' && impliedPrice !== null && (
+            <HelperText type="info">≈ {formatMoney(impliedPrice)} por unidad</HelperText>
+          )}
+          {inv && src !== 'units' && derivedUnits !== null && (
+            <HelperText type="info">≈ {formatUnits(derivedUnits)} unidades</HelperText>
+          )}
+          {inv && (
+            <HelperText type="info">
+              Si el bróker indica las participaciones exactas, escríbelas en Unidades. Si no, basta el precio de compra.
+            </HelperText>
+          )}
         </ScrollView>
       </Dialog.ScrollArea>
       <Dialog.Actions>

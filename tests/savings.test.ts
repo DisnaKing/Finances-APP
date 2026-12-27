@@ -144,6 +144,7 @@ test('unitsFor / avgBuyPrice: unidades y precio medio ponderado', () => {
   assert.equal(avgBuyPrice([{ amount: 10000, price: 2500 }, { amount: 10000, price: 5000 }]), 3333);
   assert.equal(avgBuyPrice([{ amount: 10000, price: null }]), null);
   assert.equal(avgBuyPrice([]), null);
+  assert.equal(avgBuyPrice([{ amount: 10000, price: null, units: 4 }]), 2500);
 });
 
 test('accruedInterest: con fecha de creación el monto inicial rinde desde esa fecha', () => {

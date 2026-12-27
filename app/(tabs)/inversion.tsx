@@ -7,13 +7,14 @@ import { AmountField } from '@/src/components/AmountField';
 import { ConfirmDialog } from '@/src/components/ConfirmDialog';
 import { ContribDialog } from '@/src/components/ContribDialog';
 import { DateField, validDate } from '@/src/components/DateField';
+import { UnitsField } from '@/src/components/UnitsField';
 import { AddExpenseFab, HeroCard, HeroStat } from '@/src/components/ui';
 import { useGuard } from '@/src/components/useGuard';
 import { useKeyboardHeight } from '@/src/components/useKeyboardHeight';
 import * as q from '@/src/db/queries';
 import { onQuotesUpdated, refreshQuotes } from '@/src/db/quotesSync';
-import { avgBuyPrice, investmentCurrentValue, investmentStats, investmentTotals, unitsFor } from '@/src/lib/calc';
-import { centsToInput, formatMoney, formatPct, parseAmount } from '@/src/lib/money';
+import { avgBuyPrice, contribUnits, investmentCostOnly, investmentCurrentValue, investmentStats, investmentTotalUnits, investmentTotals } from '@/src/lib/calc';
+import { centsToInput, formatMoney, formatPct, formatUnits, parseAmount, parseUnits, unitsToInput } from '@/src/lib/money';
 import { formatDate, today } from '@/src/lib/month';
 import { useAppTheme } from '@/src/theme';
 
@@ -34,6 +35,7 @@ function InvDialog(p: {
   const [name, setName] = useState(inv?.name ?? '');
   const [initial, setInitial] = useState(inv ? centsToInput(inv.initial) : '');
   const [monthly, setMonthly] = useState(inv ? centsToInput(inv.monthly) : '');
+  const [initialUnits, setInitialUnits] = useState(inv?.initial_units != null && inv.initial_units > 0 ? unitsToInput(inv.initial_units) : '');
   const [ticker, setTicker] = useState(inv?.ticker ?? '');
   const tk = ticker.trim().toUpperCase() || null;
   const [busy, run] = useGuard();
@@ -41,14 +43,17 @@ function InvDialog(p: {
   const kb = useKeyboardHeight();
   const i = parse(initial);
   const m = parse(monthly);
+  const iu = initialUnits.trim() === '' ? null : parseUnits(initialUnits);
   const errI = i !== null && i < 0 ? 'No puede ser negativa' : undefined;
   const errM = m !== null && m < 0 ? 'No puede ser negativa' : undefined;
-  const ok = name.trim() !== '' && i !== null && i >= 0 && m !== null && m >= 0 && !busy;
+  const errU = initialUnits.trim() !== '' && (iu === null || iu <= 0) ? 'Indica unidades mayores que 0' : undefined;
+  const ok = name.trim() !== '' && i !== null && i >= 0 && m !== null && m >= 0 && !errU && !busy;
   const save = () => {
-    if (!ok) return;
+    if (!ok || i === null || m === null) return;
     return run(async () => {
-      if (inv) await q.updateInvestment(db, inv.id, name.trim(), i, m, tk);
-      else await q.addInvestment(db, name.trim(), i, m, tk);
+      const units = iu !== null && iu > 0 ? iu : null;
+      if (inv) await q.updateInvestment(db, inv.id, name.trim(), i, m, tk, units);
+      else await q.addInvestment(db, name.trim(), i, m, tk, units);
       p.onClose(true);
     }, true);
   };
@@ -60,9 +65,10 @@ function InvDialog(p: {
         <ScrollView keyboardShouldPersistTaps="handled">
           <TextInput mode="outlined" dense label="Nombre" value={name} onChangeText={setName} />
           <AmountField label="Aportación inicial" value={initial} onChange={setInitial} error={errI} />
+          <UnitsField label="Unidades iniciales (opcional)" value={initialUnits} onChange={setInitialUnits} error={errU} />
           <AmountField label="Aportación mensual" value={monthly} onChange={setMonthly} error={errM} />
           <TextInput mode="outlined" dense label="Ticker (opcional, p. ej. NVDA)" value={ticker} onChangeText={setTicker} autoCapitalize="characters" autoCorrect={false} style={{ marginTop: 16 }} />
-          <HelperText type="info">Con ticker, el valor se calcula con el precio de mercado y las unidades de tus aportaciones con precio de compra.</HelperText>
+          <HelperText type="info">Con ticker, el valor usa el precio de mercado y las unidades (iniciales y de cada aportación). Si indicas las unidades iniciales, el monto inicial deja de contar a coste y pasa a valorarse al precio actual.</HelperText>
         </ScrollView>
       </Dialog.ScrollArea>
       <Dialog.Actions>
@@ -159,7 +165,9 @@ export default function Inversion() {
     const value = investmentCurrentValue(inv);
     return { inv, value, s: investmentStats({ initial: inv.initial, current_value: value }, inv.contrib) };
   });
-  const avg: Record<number, number | null> = Object.fromEntries(invs.map((inv) => [inv.id, avgBuyPrice(regs.filter((r) => r.target_id === inv.id))]));
+  const avg: Record<number, number | null> = Object.fromEntries(
+    invs.map((inv) => [inv.id, avgBuyPrice(regs.filter((r) => r.target_id === inv.id), { amount: inv.initial, units: inv.initial_units })]),
+  );
   const tot = investmentTotals(rows.map((x) => ({ contributed: x.s.contributed, value: x.value })));
   const gainColor = (g: number) => (g >= 0 ? c.primary : c.error);
 
@@ -194,6 +202,7 @@ export default function Inversion() {
             description={() => (
               <View>
                 <Text variant="bodySmall">Aportado {m(s.contributed)}</Text>
+                {investmentTotalUnits(inv) > 0 && <Text variant="bodySmall">{formatUnits(investmentTotalUnits(inv))} unidades</Text>}
                 {avg[inv.id] != null && <Text variant="bodySmall">Precio medio de compra {m(avg[inv.id]!)}</Text>}
                 {inv.ticker ? (
                   inv.quote_cents === null ? (
@@ -204,7 +213,7 @@ export default function Inversion() {
                         Rendimiento {m(s.gain)} ({formatPct(s.gainPct)})
                       </Text>
                       <Text variant="bodySmall">{inv.ticker} a {m(inv.quote_cents)} · {formatDate(inv.quote_at!.slice(0, 10))}</Text>
-                      {inv.initial + inv.unpriced > 0 && <Text variant="bodySmall">{m(inv.initial + inv.unpriced)} sin precio de compra: cuentan a coste</Text>}
+                      {investmentCostOnly(inv) > 0 && <Text variant="bodySmall">{m(investmentCostOnly(inv))} sin unidades ni precio de compra: cuentan a coste</Text>}
                     </>
                   )
                 ) : inv.value_date === null ? (
@@ -235,7 +244,10 @@ export default function Inversion() {
           <List.Item
             key={r.id}
             title={r.target_name ?? 'Inversión borrada'}
-            description={formatDate(r.date) + (r.price != null ? ` · a ${m(r.price)}${unitsFor(r.amount, r.price) !== null ? ` · ${unitsFor(r.amount, r.price)!.toLocaleString('es-ES', { maximumFractionDigits: 6 })} uds` : ''}` : '')}
+            description={(() => {
+              const u = contribUnits(r);
+              return formatDate(r.date) + (r.price != null ? ` · a ${m(r.price)}` : '') + (u !== null ? ` · ${formatUnits(u)} uds` : '');
+            })()}
             right={() => <Text variant="bodyLarge" style={styles.amt}>{m(r.amount)}</Text>}
             onPress={() => {
               const inv = invs.find((x) => x.id === r.target_id);

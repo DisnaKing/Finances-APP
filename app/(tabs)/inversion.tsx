@@ -12,7 +12,7 @@ import { useGuard } from '@/src/components/useGuard';
 import { useKeyboardHeight } from '@/src/components/useKeyboardHeight';
 import * as q from '@/src/db/queries';
 import { onQuotesUpdated, refreshQuotes } from '@/src/db/quotesSync';
-import { autoValue, avgBuyPrice, investmentStats, investmentTotals, investmentValue, unitsFor } from '@/src/lib/calc';
+import { avgBuyPrice, investmentCurrentValue, investmentStats, investmentTotals, unitsFor } from '@/src/lib/calc';
 import { centsToInput, formatMoney, formatPct, parseAmount } from '@/src/lib/money';
 import { formatDate, today } from '@/src/lib/month';
 import { useAppTheme } from '@/src/theme';
@@ -156,8 +156,7 @@ export default function Inversion() {
     if (changed) load();
   };
   const rows = invs.map((inv) => {
-    const auto = !!inv.ticker && inv.quote_cents !== null;
-    const value = auto ? autoValue(inv, inv.quote_cents!) : investmentValue(inv, inv.initial + inv.contrib, inv.contrib_after);
+    const value = investmentCurrentValue(inv);
     return { inv, value, s: investmentStats({ initial: inv.initial, current_value: value }, inv.contrib) };
   });
   const avg: Record<number, number | null> = Object.fromEntries(invs.map((inv) => [inv.id, avgBuyPrice(regs.filter((r) => r.target_id === inv.id))]));

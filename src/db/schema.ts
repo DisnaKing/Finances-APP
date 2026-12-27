@@ -4,8 +4,9 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 // v3: contribution.price = precio de compra por unidad en céntimos (NULL = sin registrar), útil en inversiones.
 // v4: savings_goal.start_date = fecha de creación (el monto inicial rinde desde ese día; NULL = desde la 1.ª aportación).
 // v5: investment.ticker (símbolo de mercado), quote_cents (último precio por unidad en la moneda de la app), quote_at (ISO).
-// Para v6: añadir `if (v < 6) { ... }` y subir LATEST.
-const LATEST = 5;
+// v6: settings.bank_initial = saldo inicial de la cuenta del banco, en céntimos (texto; 0 por defecto).
+// Para v7: añadir `if (v < 7) { ... }` y subir LATEST.
+const LATEST = 6;
 
 const V1 = `
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -41,7 +42,7 @@ CREATE TABLE contribution (id INTEGER PRIMARY KEY, date TEXT NOT NULL,
   target_id INTEGER NOT NULL, amount INTEGER NOT NULL);
 `;
 
-const SETTINGS: [string, string][] = [['currency', '€']];
+const SETTINGS: [string, string][] = [['currency', '€'], ['bank_initial', '0']];
 
 // Orden del desplegable del Excel.
 const CATEGORIES: [string, 'needs' | 'wants'][] = [
@@ -88,6 +89,9 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
       await db.execAsync('ALTER TABLE investment ADD COLUMN ticker TEXT');
       await db.execAsync('ALTER TABLE investment ADD COLUMN quote_cents INTEGER');
       await db.execAsync('ALTER TABLE investment ADD COLUMN quote_at TEXT');
+    }
+    if (v < 6) {
+      await db.runAsync("INSERT OR IGNORE INTO settings (key, value) VALUES ('bank_initial', '0')");
     }
     await db.execAsync(`PRAGMA user_version = ${LATEST}`);
   });

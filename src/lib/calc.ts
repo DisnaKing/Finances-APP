@@ -258,3 +258,55 @@ export function avgBuyPrice(contribs: { amount: number; price: number | null }[]
 /** Valor con precio de mercado: unidades (aportaciones con precio de compra) × precio actual + lo que no tiene precio, a coste. */
 export const autoValue = (i: { initial: number; unpriced: number; units: number }, quoteCents: number): number =>
   Math.round(i.units * quoteCents) + i.initial + i.unpriced;
+
+// --- Patrimonio ---
+
+/** Valor actual de una meta: inicial + aportaciones + interés ya abonado (0 si no es remunerada). */
+export const savingsValue = (g: { initial: number }, contrib: number, interest: number): number => g.initial + contrib + interest;
+
+/** Suma del valor actual de todas las metas. `interest` = id → interés ya abonado. */
+export function savingsTotal(
+  goals: { id: number; initial: number; contrib: number }[],
+  interest: Record<number, number> = {},
+): number {
+  return sum(goals.map((g) => savingsValue(g, g.contrib, interest[g.id] ?? 0)));
+}
+
+/**
+ * Valor actual de una inversión, igual que la pestaña Inversión:
+ * con ticker y cotización → precio de mercado; si no, valoración manual o lo aportado.
+ */
+export function investmentCurrentValue(inv: {
+  ticker: string | null;
+  quote_cents: number | null;
+  initial: number;
+  unpriced: number;
+  units: number;
+  current_value: number;
+  value_date: string | null;
+  contrib: number;
+  contrib_after: number;
+}): number {
+  if (inv.ticker && inv.quote_cents !== null) return autoValue(inv, inv.quote_cents);
+  return investmentValue(inv, inv.initial + inv.contrib, inv.contrib_after);
+}
+
+/** Suma del valor actual de todas las inversiones. */
+export const investmentsTotal = (
+  invs: Parameters<typeof investmentCurrentValue>[0][],
+): number => sum(invs.map(investmentCurrentValue));
+
+/** Saldo inicial guardado en settings (céntimos como texto). Ausente o inválido → 0. */
+export function parseBankInitial(raw: string | undefined | null): number {
+  if (raw == null || raw === '') return 0;
+  if (!/^-?\d+$/.test(raw)) return 0;
+  const n = Number(raw);
+  return Number.isSafeInteger(n) ? n : 0;
+}
+
+/** Cuenta del banco: saldo inicial editable + restante acumulado de todos los meses. */
+export const bankBalance = (initial: number, remaining: number): number => initial + remaining;
+
+/** Patrimonio total (solo activos): ahorros + inversiones + cuenta del banco. No resta deudas. */
+export const patrimonioTotal = (savings: number, investments: number, bank: number): number =>
+  savings + investments + bank;

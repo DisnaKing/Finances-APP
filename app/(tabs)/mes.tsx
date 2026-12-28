@@ -1,12 +1,11 @@
 import { useCallback, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import {
   Button,
   Checkbox,
   Dialog,
   HelperText,
   IconButton,
-  List,
   Portal,
   Text,
   TextInput,
@@ -18,12 +17,15 @@ import { AmountField } from '@/src/components/AmountField';
 import { ConfirmDialog } from '@/src/components/ConfirmDialog';
 import { useMonth } from '@/src/components/MonthContext';
 import { MonthSelector } from '@/src/components/MonthSelector';
+import { CategoryBadge, EmptyState, FinCard, tapContent } from '@/src/components/cards';
 import { AddExpenseFab } from '@/src/components/ui';
+import { categoryAppearance } from '@/src/lib/categoryStyle';
 import { useGuard } from '@/src/components/useGuard';
 import { useKeyboardHeight } from '@/src/components/useKeyboardHeight';
 import * as q from '@/src/db/queries';
 import type { Bill, Expense, Income } from '@/src/db/queries';
 import { centsToInput, formatMoney, parseAmount } from '@/src/lib/money';
+import { tabularNums } from '@/src/typography';
 
 const parse = (t: string) => (t.trim() === '' ? 0 : parseAmount(t)); // vacío = 0
 
@@ -65,7 +67,7 @@ function IncomeDialog({ inc, month, onClose }: { inc: Income | null; month: stri
       <Dialog.Actions>
         {inc && <Button onPress={del} disabled={busy}>Borrar</Button>}
         <Button onPress={() => onClose(false)}>Cancelar</Button>
-        <Button onPress={save} disabled={!ok}>Guardar</Button>
+        <Button onPress={save} disabled={!ok} contentStyle={tapContent}>Guardar</Button>
       </Dialog.Actions>
     </Dialog>
   );
@@ -139,7 +141,7 @@ function BillDialog(p: {
       </Dialog.ScrollArea>
       <Dialog.Actions>
         <Button onPress={() => p.onClose(false)}>Cancelar</Button>
-        <Button onPress={save} disabled={!ok}>Guardar</Button>
+        <Button onPress={save} disabled={!ok} contentStyle={tapContent}>Guardar</Button>
       </Dialog.Actions>
     </Dialog>
   );
@@ -182,78 +184,130 @@ export default function Mes() {
 
   return (
     <View style={[styles.flex, { backgroundColor: c.background }]}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         <MonthSelector />
 
-        <Text variant="titleMedium" style={styles.title}>Ingresos</Text>
+        <Text variant="titleMedium" allowFontScaling style={styles.title}>Ingresos</Text>
+        {incs.length === 0 && (
+          <EmptyState
+            icon="cash-plus"
+            title="Sin ingresos"
+            message="Añade el sueldo o cualquier otro ingreso de este mes."
+            actionLabel="Añadir ingreso"
+            onAction={() => setDlg({ t: 'income', inc: null })}
+          />
+        )}
         {incs.map((i) => (
-          <List.Item
+          <FinCard
             key={i.id}
             title={i.concept}
-            right={() => <Text variant="bodyLarge" style={styles.amt}>{m(i.amount)}</Text>}
+            amount={m(i.amount)}
             onPress={() => setDlg({ t: 'income', inc: i })}
+            accessibilityLabel={`Editar ingreso ${i.concept}, ${m(i.amount)}`}
           />
         ))}
-        <Button icon="plus" onPress={() => setDlg({ t: 'income', inc: null })}>Añadir ingreso</Button>
+        {incs.length > 0 && (
+          <Button icon="plus" onPress={() => setDlg({ t: 'income', inc: null })} contentStyle={tapContent}>Añadir ingreso</Button>
+        )}
 
         <View style={[styles.between, styles.title]}>
-          <Text variant="titleMedium">Facturas</Text>
-          <Text variant="bodyMedium">
+          <Text variant="titleMedium" allowFontScaling>Facturas</Text>
+          <Text variant="titleMedium" allowFontScaling style={tabularNums}>
             {m(sum(bills.map((b) => b.payment_amount ?? 0)))}
           </Text>
         </View>
-        {bills.map((b) => (
-          <List.Item
-            key={b.id}
-            title={b.concept}
-            left={() => (
-              <Checkbox
-                status={b.paid ? 'checked' : 'unchecked'}
-                onPress={async () => {
-                  try {
-                    await q.setBillPaid(db, b.id, month, !b.paid);
-                  } catch (err) {
-                    console.error(err);
-                  }
-                  load();
-                }}
-              />
-            )}
-            right={() => (
-              <Text variant="bodyLarge" style={[styles.amt, b.payment_amount === null && { color: c.outline }]}>
+        {bills.length === 0 && (
+          <EmptyState
+            icon="receipt"
+            title="Sin facturas"
+            message="Se repiten cada mes hasta que las des de baja."
+            actionLabel="Añadir factura"
+            onAction={() => setDlg({ t: 'bill', bill: null })}
+          />
+        )}
+        {bills.map((b) => {
+          const paid = !!b.paid;
+          const toggle = async () => {
+            try {
+              await q.setBillPaid(db, b.id, month, !b.paid);
+            } catch (err) {
+              console.error(err);
+            }
+            load();
+          };
+          return (
+            <View key={b.id} style={[styles.bill, { backgroundColor: c.elevation.level1, borderColor: c.outlineVariant }]}>
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: paid }}
+                accessibilityLabel={paid ? `${b.concept}, pagada` : `${b.concept}, pendiente de pago`}
+                onPress={toggle}
+                style={styles.check}
+              >
+                <View pointerEvents="none">
+                  <Checkbox status={paid ? 'checked' : 'unchecked'} />
+                </View>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Editar factura ${b.concept}, ${paid ? 'pagada' : 'pendiente'}, ${m(b.payment_amount ?? b.budget)}`}
+                onPress={() => setDlg({ t: 'bill', bill: b })}
+                style={styles.billBody}
+              >
+                <Text variant="titleMedium" allowFontScaling>{b.concept}</Text>
+                <Text variant="bodyMedium" allowFontScaling style={{ color: c.onSurfaceVariant }}>
+                  {paid ? 'Pagada' : 'Pendiente'}
+                  {b.payment_amount === null ? ' · sin pago este mes' : ''}
+                </Text>
+              </Pressable>
+              <Text variant="titleMedium" allowFontScaling style={[tabularNums, b.payment_amount === null && { color: c.onSurfaceVariant }]}>
                 {m(b.payment_amount ?? b.budget)}
               </Text>
-            )}
-            onPress={() => setDlg({ t: 'bill', bill: b })}
-          />
-        ))}
-        <Button icon="plus" onPress={() => setDlg({ t: 'bill', bill: null })}>Añadir factura</Button>
+            </View>
+          );
+        })}
+        {bills.length > 0 && (
+          <Button icon="plus" onPress={() => setDlg({ t: 'bill', bill: null })} contentStyle={tapContent}>Añadir factura</Button>
+        )}
 
         <View style={[styles.between, styles.title]}>
-          <Text variant="titleMedium">Gastos</Text>
-          <Text variant="bodyMedium">{m(sum(exps.map((e) => e.amount)))}</Text>
+          <Text variant="titleMedium" allowFontScaling>Gastos</Text>
+          <Text variant="titleMedium" allowFontScaling style={tabularNums}>{m(sum(exps.map((e) => e.amount)))}</Text>
         </View>
         {exps.length === 0 && (
-          <View style={styles.empty}>
-            <Text variant="bodyMedium">No hay gastos este mes.</Text>
-            <Button onPress={() => router.navigate('/gasto')}>Añadir gasto</Button>
-          </View>
-        )}
-        {exps.map((e) => (
-          <List.Item
-            key={e.id}
-            title={e.concept}
-            description={`${e.category_name ?? 'Sin categoría'} · ${e.date.slice(8)}/${e.date.slice(5, 7)}`}
-            right={() => (
-              <View style={styles.rowEnd}>
-                <Text variant="bodyLarge">{m(e.amount)}</Text>
-                <IconButton icon="delete-outline" accessibilityLabel="Borrar gasto" onPress={() => confirm(`¿Borrar el gasto "${e.concept}"?`, () => q.deleteExpense(db, e.id))} />
-              </View>
-            )}
-            onPress={() => router.push({ pathname: '/gasto', params: { id: String(e.id) } })}
-            onLongPress={() => confirm(`¿Borrar el gasto "${e.concept}"?`, () => q.deleteExpense(db, e.id))}
+          <EmptyState
+            icon="cart-outline"
+            title="Sin gastos"
+            message="Los gastos del día a día de este mes aparecen aquí."
+            actionLabel="Añadir gasto"
+            onAction={() => router.navigate('/gasto')}
           />
-        ))}
+        )}
+        {exps.map((e) => {
+          const look = categoryAppearance({ name: e.category_name, color: e.category_color, icon: e.category_icon });
+          return (
+            <View key={e.id} style={[styles.bill, { backgroundColor: c.elevation.level1, borderColor: c.outlineVariant }]}>
+              <CategoryBadge icon={look.icon} color={look.color} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Editar gasto ${e.concept}, ${e.category_name ?? 'sin categoría'}, ${m(e.amount)}`}
+                onPress={() => router.push({ pathname: '/gasto', params: { id: String(e.id) } })}
+                style={styles.billBody}
+              >
+                <Text variant="titleMedium" allowFontScaling>{e.concept}</Text>
+                <Text variant="bodyMedium" allowFontScaling style={{ color: c.onSurfaceVariant }}>
+                  {e.category_name ?? 'Sin categoría'} · {e.date.slice(8)}/{e.date.slice(5, 7)}
+                </Text>
+              </Pressable>
+              <Text variant="titleMedium" allowFontScaling style={tabularNums}>{m(e.amount)}</Text>
+              <IconButton
+                icon="delete-outline"
+                accessibilityLabel={`Borrar gasto ${e.concept}`}
+                onPress={() => confirm(`¿Borrar el gasto "${e.concept}"?`, () => q.deleteExpense(db, e.id))}
+              />
+            </View>
+          );
+        })}
       </ScrollView>
 
       <Portal>
@@ -268,11 +322,12 @@ export default function Mes() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { padding: 16, paddingBottom: 96 },
+  scroll: { flex: 1, marginBottom: 80 },
+  content: { padding: 16, paddingBottom: 24 },
   title: { marginTop: 24 },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  amt: { alignSelf: 'center' },
-  rowEnd: { flexDirection: 'row', alignItems: 'center' },
-  empty: { alignItems: 'center', paddingVertical: 8 },
   dlgBody: { paddingVertical: 8 },
+  bill: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 10, marginBottom: 10, minHeight: 48 },
+  billBody: { flex: 1, minWidth: 0, minHeight: 48, justifyContent: 'center' },
+  check: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
 });

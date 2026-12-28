@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Keyboard } from 'react-native';
 import { Button, Dialog, Text, useTheme } from 'react-native-paper';
+import { tapContent as tap } from '@/src/components/cards';
 import { useGuard } from '@/src/components/useGuard';
 
 /** `busy` = el padre está ocupado (p. ej. su propio diálogo guardando): bloquea también Cancelar y el cierre al tocar fuera. */
@@ -13,10 +14,11 @@ export function ConfirmDialog({ msg, ok, onClose, busy: parentBusy = false }: { 
     <Dialog visible onDismiss={() => !busy && onClose(false)}>
       <Dialog.Content><Text variant="bodyMedium">{msg}</Text></Dialog.Content>
       <Dialog.Actions>
-        <Button disabled={busy} onPress={() => onClose(false)}>Cancelar</Button>
+        <Button disabled={busy} onPress={() => onClose(false)} contentStyle={tap}>Cancelar</Button>
         <Button
           textColor={c.error}
           disabled={busy}
+          contentStyle={tap}
           onPress={() =>
             run(async () => {
               await ok();

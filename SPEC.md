@@ -19,17 +19,20 @@ Leer junto a `PLAN.md` (qué y por qué) y `CLAUDE.md` (restricciones). Si algo 
 ## Estructura
 ```
 app/                    rutas expo-router
-  _layout.tsx           PaperProvider + SQLiteProvider + tema claro/oscuro del sistema
-  (tabs)/_layout.tsx    4 pestañas: index (Inicio), mes, ahorro, inversion
+  _layout.tsx           PaperProvider + SQLiteProvider + tema Sistema/Claro/Oscuro (persistido)
+  (tabs)/_layout.tsx    5 pestañas: index (Inicio), mes, patrimonio, deudas, totales. Engranaje de Ajustes en el encabezado.
   (tabs)/index.tsx      Inicio
   (tabs)/mes.tsx        Movimientos del mes
-  (tabs)/ahorro.tsx     Metas de ahorro
-  (tabs)/inversion.tsx  Cartera
+  (tabs)/patrimonio.tsx Patrimonio: subpestañas Ahorro | Inversión
+  (tabs)/deudas.tsx     Deudas
+  (tabs)/totales.tsx    Totales: subpestañas Anual | Total
   gasto.tsx             modal: añadir/editar gasto
-  deudas.tsx, ajustes.tsx   (desde menú de Inicio)
-  (tabs)/totales.tsx   (pestaña Totales con dos subpestañas: Anual | Total)
+  ajustes.tsx           Ajustes (engranaje del encabezado)
+  ahorro.tsx, inversion.tsx  redirecciones a /patrimonio?vista=
 src/
-  theme.ts              esquemas MD3 claro/oscuro
+  theme.ts              esquemas MD3 claro/oscuro (paleta en lib/palette.ts)
+  lib/palette.ts        tokens de color Fintech y pares de contraste
+  typography.ts         Inter y cifras tabulares
   db/schema.ts          migraciones (PRAGMA user_version)
   db/queries.ts         acceso a datos (funciones async pequeñas, sin ORM)
   lib/money.ts          céntimos <-> texto, parser de expresiones
@@ -39,13 +42,14 @@ src/
 tests/                  *.test.ts + fixtures del Excel (no se suben a EAS)
 ```
 
-## Esquema SQLite (v7)
+## Esquema SQLite (v9)
 ```sql
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
--- keys: currency('€'), bank_initial('0')  -- v6: offset interno de la cuenta del banco, en céntimos (puede ser negativo)
+-- keys: currency('€'), bank_initial('0'), theme('system'|'light'|'dark')  -- v6: offset de la cuenta; v8: preferencia de tema
 
 CREATE TABLE category (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE,
-  kind TEXT NOT NULL CHECK (kind IN ('needs','wants')), sort INTEGER NOT NULL DEFAULT 0);
+  kind TEXT NOT NULL CHECK (kind IN ('needs','wants')), sort INTEGER NOT NULL DEFAULT 0,
+  color TEXT, icon TEXT); -- v9: #RRGGBB e icono. NULL se rellena al migrar o al restaurar una copia antigua.
 -- `kind` se conserva en BD por compatibilidad pero ya no se usa (sin 50/30/20).
 -- seed: Mercado, Transporte, Salud, Hogar, Educación, Mascotas, Restaurante, Entretenimiento,
 --       Cuidado personal, Compras, Vacaciones, Otros
@@ -87,7 +91,7 @@ CREATE TABLE contribution (id INTEGER PRIMARY KEY, date TEXT NOT NULL,
 
 Inversión con unidades: si la aportación tiene `units > 0`, esas son las participaciones; si no, `unidades = amount / price`. `precio medio = coste total / unidades totales` (incluye `initial` + `initial_units` cuando hay unidades iniciales). Sirve de histórico de compras.
 
-Precio de mercado: con `ticker`, la app consulta Yahoo Finance (endpoint `chart`, sin clave) al abrir y al volver a primer plano (máx. 1 vez cada 10 min) y desde «Actualizar precios». Si cotiza en otra moneda convierte con el par `APPXXX=X`; GBp → GBP. Si falla conserva el último precio. Valor = `(unidades iniciales si initial_units > 0 + unidades de aportaciones con units o precio) × precio actual + inicial a coste solo si initial_units es NULL + aportaciones sin unidades ni precio (a coste)`. Sin ticker, valoración manual como antes. Solo se envía el ticker. Las copias JSON incluyen `initial_units` y `units`; las copias anteriores se restauran con NULL.
+Precio de mercado: con `ticker`, la app consulta Yahoo Finance (endpoint `chart`, sin clave) al abrir y al volver a primer plano (máx. 1 vez cada 10 min) y desde «Actualizar precios». Si cotiza en otra moneda convierte con el par `APPXXX=X`; GBp → GBP. Si falla conserva el último precio. Valor = `(unidades iniciales si initial_units > 0 + unidades de aportaciones con units o precio) × precio actual + inicial a coste solo si initial_units es NULL + aportaciones sin unidades ni precio (a coste)`. Sin ticker, valoración manual como antes. Solo se envía el ticker. Las copias JSON incluyen `initial_units` y `units`; las copias anteriores se restauran con NULL. Las copias anteriores a v9 no traen `color` ni `icon` de categoría: al restaurar se rellenan con la semilla (o la paleta, si el nombre es nuevo) y un valor válido de la copia se conserva. El gráfico de patrimonio a coste cuenta el inicial de una inversión desde su primera aportación; si no hay aportaciones, solo en el día de hoy.
 `PRAGMA foreign_keys = ON` al abrir. Borrar meta/activo/deuda borra sus aportaciones (hacerlo en la misma transacción, `target_id` no es FK polimórfica).
 
 ## Reglas de cálculo (`src/lib/calc.ts`), todo en céntimos
@@ -135,8 +139,9 @@ El patrimonio se muestra aunque aún no haya movimientos mensuales.
 - `formatMoney(cents, currency)` → `1.234,56 €`.
 
 ## UX
-- Español. Botón "+" (FAB) en todas las pestañas → modal de gasto: importe (teclado numérico + expresión, muestra el resultado), categoría (chips), concepto, fecha (hoy por defecto). Guardar en ≤3 toques.
+- Español. FAB "+" contextual: en Inicio y Mes abre el modal de gasto (importe con teclado numérico + expresión, categoría, concepto, fecha = hoy; guardar en ≤3 toques). En Patrimonio permite aportar o crear meta/activo según la subpestaña. En Deudas permite registrar un pago o crear una deuda. En Totales el FAB se oculta para no tapar el gráfico ni las tablas.
+- Ajustes: icono de engranaje persistente en el encabezado de las pestañas principales.
 - Selector de mes compartido (contexto o parámetro) en Inicio y Mes; por defecto el mes actual.
 - Mes: secciones Ingresos (editar importes, añadir concepto; si el mes no tiene ingresos, copiar los conceptos del mes anterior con importe 0 o crear Sueldo/Ingresos extra/Otros), Facturas (check = pagada; al marcar sin pago crea uno con el importe mensual de la factura), Gastos (lista por fecha desc, tocar para editar, borrar con confirmación).
 - Estados vacíos con una línea y una acción. Errores de validación junto al campo.
-- Tema claro/oscuro según el sistema.
+- Tema Fintech de alto contraste, claro u oscuro. Ajustes guarda la preferencia Sistema / Claro / Oscuro en SQLite y la aplica al momento (también StatusBar). Tipografía Inter; importes con `tabular-nums`. Contraste WCAG AA en ambos modos.

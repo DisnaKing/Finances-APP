@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { HelperText, TextInput } from 'react-native-paper';
 import { parseAmount } from '@/src/lib/money';
+import { tabularNums } from '@/src/typography';
 
 export function AmountField(p: {
   label: string;
@@ -23,6 +24,7 @@ export function AmountField(p: {
         keyboardType={p.signed ? 'numbers-and-punctuation' : 'decimal-pad'}
         autoCorrect={false}
         autoCapitalize="none"
+        style={tabularNums}
       />
       <HelperText type="error" visible={!!msg}>{msg}</HelperText>
     </View>

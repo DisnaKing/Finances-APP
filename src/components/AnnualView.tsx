@@ -1,35 +1,46 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { IconButton, Text, useTheme } from 'react-native-paper';
+import { IconButton, Text } from 'react-native-paper';
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useMonth } from '@/src/components/MonthContext';
+import { EmptyState, FinCard } from '@/src/components/cards';
+import { PeriodChart, type ChartPoint, type ChartSeries } from '@/src/components/PeriodChart';
 import * as q from '@/src/db/queries';
 import { monthSummary, yearSummary, type YearRow } from '@/src/lib/calc';
-import { formatMoney } from '@/src/lib/money';
-import { monthName } from '@/src/lib/month';
+import { CHART_PATRIMONIO } from '@/src/lib/categoryStyle';
+import { defaultPointIndex } from '@/src/lib/charts';
+import { formatMoney, formatSignedMoney } from '@/src/lib/money';
+import { currentMonth, monthName, today } from '@/src/lib/month';
+import { toneColor, useAppTheme } from '@/src/theme';
+import { tabularNums } from '@/src/typography';
 
-const BAR_H = 120;
-const COL_W = 92; // ancho de columna de la tabla
-const HEAD = ['Mes', 'Ingresos', 'Gastado', 'Ahorro+Inv.', 'Deuda', 'Restante'];
-const key = (year: number, mo: number) => `${year}-${String(mo).padStart(2, '0')}`;
+const keyOf = (year: number, mo: number) => `${year}-${String(mo).padStart(2, '0')}`;
+
+type Point = YearRow & { id: string; patrimonio: number | null };
 
 export function AnnualView() {
   const db = useSQLiteContext();
-  const c = useTheme().colors;
+  const c = useAppTheme().colors;
   const { setMonth } = useMonth();
   const [year, setYear] = useState(() => new Date().getFullYear());
   const [cur, setCur] = useState('€');
-  const [data, setData] = useState<ReturnType<typeof yearSummary> | null>(null);
-  const seq = useRef(0);
+  const [rows, setRows] = useState<Point[] | null>(null);
+  const [total, setTotal] = useState<Omit<YearRow, 'month'> | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const n = ++seq.current;
     try {
-      const [inputs, st] = await Promise.all([q.yearInputs(db, year), q.getSettings(db)]);
-      if (n !== seq.current) return; // llegó otra carga más reciente
-      setData(yearSummary(inputs.map(monthSummary)));
+      const asOf = today();
+      const [inputs, st, patrimonio] = await Promise.all([q.yearInputs(db, year), q.getSettings(db), q.yearPatrimonio(db, year, asOf)]);
+      const summary = yearSummary(inputs.map(monthSummary));
+      const next = summary.rows.map((r, i) => ({ ...r, id: keyOf(year, r.month), patrimonio: patrimonio[i] ?? null }));
+      setRows(next);
+      setTotal(summary.total);
       setCur(st.currency);
+      const prefer = currentMonth().startsWith(`${year}-`) ? currentMonth() : null;
+      const idx = defaultPointIndex(next.length, prefer ? next.findIndex((r) => r.id === prefer) : null);
+      setSelected(next[idx]?.id ?? null);
     } catch (err) {
       console.error(err);
     }
@@ -37,104 +48,82 @@ export function AnnualView() {
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const m = (x: number) => formatMoney(x, cur);
-  const out = (r: Omit<YearRow, 'month'>) => r.spent + r.saved + r.invested + r.debtPaid;
-  const max = Math.max(1, ...(data?.rows.flatMap((r) => [r.income, out(r)]) ?? []));
-  const h = (x: number) => (x > 0 ? Math.max(2, Math.round((x / max) * BAR_H)) : 0);
-  const open = (mo: number) => {
-    setMonth(key(year, mo));
+  const open = (monthKey: string) => {
+    setMonth(monthKey);
     router.navigate('/');
   };
-  // El color va siempre explícito: `color: undefined` pisaría el del tema y el texto no cambiaría con él.
-  const cell = (i: number, bold = false, color: string = c.onSurface) => [
-    { width: COL_W, textAlign: i === 0 ? ('left' as const) : ('right' as const), color },
-    bold && styles.bold,
+  const series: ChartSeries[] = [
+    { key: 'income', label: 'Ingresos', color: c.primary },
+    { key: 'spent', label: 'Gastado', color: c.tertiary },
+    { key: 'remaining', label: 'Restante', color: (n) => toneColor(n, c), signed: true },
+    { key: 'patrimonio', label: 'Patrimonio a coste', color: CHART_PATRIMONIO, signed: true },
   ];
-  const vals = (r: Omit<YearRow, 'month'>, bold: boolean) => (
-    <>
-      <Text variant="bodySmall" style={cell(1, bold)}>{m(r.income)}</Text>
-      <Text variant="bodySmall" style={cell(2, bold)}>{m(r.spent)}</Text>
-      <Text variant="bodySmall" style={cell(3, bold)}>{m(r.saved + r.invested)}</Text>
-      <Text variant="bodySmall" style={cell(4, bold)}>{m(r.debtPaid)}</Text>
-      <Text variant="bodySmall" style={cell(5, bold, r.remaining < 0 ? c.error : undefined)}>{m(r.remaining)}</Text>
-    </>
-  );
+  const points: ChartPoint[] = (rows ?? []).map((r) => ({
+    id: r.id,
+    label: monthName(r.id).slice(0, 3),
+    fullLabel: monthName(r.id),
+    values: { income: r.income, spent: r.spent, remaining: r.remaining, patrimonio: r.patrimonio },
+  }));
+  const empty = rows !== null && rows.every((r) => r.income === 0 && r.spent === 0 && r.saved === 0 && r.invested === 0 && r.debtPaid === 0 && (r.patrimonio ?? 0) === 0);
 
   return (
     <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.content}>
       <View style={styles.sel}>
         <IconButton icon="chevron-left" accessibilityLabel="Año anterior" onPress={() => setYear(year - 1)} />
-        <Pressable onPress={() => setYear(new Date().getFullYear())} accessibilityLabel={`${year}, ir al año actual`}>
-          <Text variant="titleMedium">{year}</Text>
+        <Pressable
+          onPress={() => setYear(new Date().getFullYear())}
+          accessibilityRole="button"
+          accessibilityLabel={`${year}, ir al año actual`}
+          style={styles.year}
+        >
+          <Text variant="titleMedium" allowFontScaling style={tabularNums}>{year}</Text>
         </Pressable>
         <IconButton icon="chevron-right" accessibilityLabel="Año siguiente" onPress={() => setYear(year + 1)} />
       </View>
 
-      {data !== null && (
-        <>
-          <View style={styles.legend}>
-            <View style={[styles.dot, { backgroundColor: c.primary }]} />
-            <Text variant="labelSmall">Ingresos</Text>
-            <View style={[styles.dot, { backgroundColor: c.tertiary }]} />
-            <Text variant="labelSmall">Gastado + ahorro + inversión + deuda</Text>
-          </View>
-          <View style={styles.chart}>
-            {data.rows.map((r) => (
-              <Pressable
-                key={r.month}
-                style={styles.col}
-                onPress={() => open(r.month)}
-                accessibilityRole="button"
-                accessibilityLabel={`${monthName(key(year, r.month))}: ingresos ${m(r.income)}, salidas ${m(out(r))}`}
-              >
-                <View style={styles.bars}>
-                  <View style={[styles.bar, { height: h(r.income), backgroundColor: c.primary }]} />
-                  <View style={[styles.bar, { height: h(out(r)), backgroundColor: c.tertiary }]} />
-                </View>
-                <Text variant="labelSmall" style={{ color: c.onSurfaceVariant }}>{monthName(key(year, r.month)).slice(0, 3)}</Text>
-              </Pressable>
-            ))}
-          </View>
+      {rows !== null && empty && (
+        <EmptyState
+          icon="chart-bar"
+          title="Este año no tiene movimientos"
+          message="Cuando haya ingresos o gastos, verás el gráfico y una tarjeta por mes."
+          actionLabel="Añadir gasto"
+          onAction={() => router.navigate('/gasto')}
+        />
+      )}
 
-          <View style={styles.table}>
-            <View>
-              <View style={[styles.row, { borderColor: c.outlineVariant }]}>
-                <Text variant="labelMedium" style={cell(0, true)}>{HEAD[0]}</Text>
-              </View>
-              {data.rows.map((r) => (
-                <Pressable
-                  key={r.month}
-                  style={[styles.row, { borderColor: c.outlineVariant }]}
-                  onPress={() => open(r.month)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Ver ${monthName(key(year, r.month))}`}
-                >
-                  <Text variant="bodySmall" style={cell(0, false)}>{monthName(key(year, r.month)).split(' ')[0]}</Text>
-                </Pressable>
-              ))}
-              <View style={[styles.row, { borderColor: c.outline }]}>
-                <Text variant="bodySmall" style={cell(0, true)}>Total</Text>
-              </View>
-            </View>
-            <ScrollView horizontal style={styles.numbers}>
-              <View>
-                <View style={[styles.row, { borderColor: c.outlineVariant }]}>
-                  {HEAD.slice(1).map((t, i) => <Text key={t} variant="labelMedium" style={cell(i + 1, true)}>{t}</Text>)}
-                </View>
-                {data.rows.map((r) => (
-                  <Pressable
-                    key={r.month}
-                    style={[styles.row, { borderColor: c.outlineVariant }]}
-                    onPress={() => open(r.month)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Ver ${monthName(key(year, r.month))}`}
-                  >
-                    {vals(r, false)}
-                  </Pressable>
-                ))}
-                <View style={[styles.row, { borderColor: c.outline }]}>{vals(data.total, true)}</View>
-              </View>
-            </ScrollView>
-          </View>
+      {rows !== null && !empty && (
+        <>
+          <PeriodChart
+            points={points}
+            series={series}
+            currency={cur}
+            selected={selected}
+            onSelect={setSelected}
+            onOpen={open}
+            openLabel="Abrir este mes"
+            note="Cada serie tiene su propia escala. El patrimonio suma ahorros, inversiones a coste (el inicial, desde la primera aportación o desde hoy) y la cuenta del banco."
+          />
+
+          <Text variant="titleMedium" allowFontScaling style={styles.title}>Mes a mes</Text>
+          {rows.map((r) => (
+            <FinCard
+              key={r.id}
+              title={monthName(r.id)}
+              amount={formatSignedMoney(r.remaining, cur)}
+              amountColor={toneColor(r.remaining, c)}
+              summary={`Ingresos ${m(r.income)} · Gastado ${m(r.spent)}`}
+              accessibilityLabel={`${monthName(r.id)}. Restante ${formatSignedMoney(r.remaining, cur)}. Ingresos ${m(r.income)}. Gastado ${m(r.spent)}.`}
+              onPress={() => open(r.id)}
+            />
+          ))}
+          {total && (
+            <FinCard
+              title="Total del año"
+              amount={formatSignedMoney(total.remaining, cur)}
+              amountColor={toneColor(total.remaining, c)}
+              summary={`Ingresos ${m(total.income)} · Gastado ${m(total.spent)}`}
+            />
+          )}
         </>
       )}
     </ScrollView>
@@ -144,14 +133,6 @@ export function AnnualView() {
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 32 },
   sel: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  legend: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 8 },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  chart: { flexDirection: 'row', alignItems: 'flex-end', marginBottom: 16 },
-  col: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
-  bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 1, height: BAR_H },
-  bar: { width: 8, borderTopLeftRadius: 2, borderTopRightRadius: 2 },
-  table: { flexDirection: 'row' },
-  numbers: { flex: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', height: 36, borderBottomWidth: StyleSheet.hairlineWidth }, // altura fija: las dos mitades de la tabla quedan alineadas
-  bold: { fontWeight: 'bold' },
+  year: { minHeight: 48, minWidth: 48, justifyContent: 'center', paddingHorizontal: 12 },
+  title: { marginTop: 20, marginBottom: 8 },
 });

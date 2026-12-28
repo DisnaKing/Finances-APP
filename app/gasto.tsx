@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Chip, HelperText, Portal, Text, TextInput, useTheme } from 'react-native-paper';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Button, HelperText, Portal, Text, TextInput } from 'react-native-paper';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { ConfirmDialog } from '@/src/components/ConfirmDialog';
@@ -8,8 +9,14 @@ import { DateField, validDate } from '@/src/components/DateField';
 import { useMonth } from '@/src/components/MonthContext';
 import { useGuard } from '@/src/components/useGuard';
 import * as q from '@/src/db/queries';
+import { tapContent } from '@/src/components/cards';
+import { useFigureStyle } from '@/src/components/ui';
+import { categoryAppearance } from '@/src/lib/categoryStyle';
+import { inkOn } from '@/src/lib/contrast';
 import { centsToInput, formatMoney, insertAt, parseAmount } from '@/src/lib/money';
 import { monthOf, today } from '@/src/lib/month';
+import { useAppTheme } from '@/src/theme';
+import { tabularNums } from '@/src/typography';
 
 const OPS = [
   ['+', '+'],
@@ -20,9 +27,12 @@ const OPS = [
   [')', ')'],
 ] as const;
 
+type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+
 export default function Gasto() {
   const db = useSQLiteContext();
-  const c = useTheme().colors;
+  const c = useAppTheme().colors;
+  const figure = useFigureStyle();
   const { month } = useMonth();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const editId = id ? Number(id) : null;
@@ -89,11 +99,12 @@ export default function Gasto() {
 
   return (
     <View style={[styles.flex, { backgroundColor: c.background }]}>
-      <Stack.Screen options={{ headerRight: () => <Button onPress={save} disabled={!canSave}>Guardar</Button> }} />
+      <Stack.Screen options={{ headerRight: () => <Button onPress={save} disabled={!canSave} contentStyle={tapContent}>Guardar</Button> }} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <Text variant="labelLarge" allowFontScaling style={styles.center}>Importe</Text>
         <TextInput
           mode="outlined"
-          label="Importe"
+          accessibilityLabel="Importe"
           ref={amountRef as never} // el tipo de ref de Paper exige RN+Paper a la vez; solo usamos focus()
           value={amount}
           onChangeText={(t) => {
@@ -110,41 +121,70 @@ export default function Gasto() {
             if (forceSel && forceSel.start === start && forceSel.end === end) setForceSel(undefined);
           }}
           autoFocus
+          placeholder="0"
           keyboardType="decimal-pad"
           autoCorrect={false}
           autoCapitalize="none"
           returnKeyType="done"
           onSubmitEditing={save}
           error={amount.trim() !== '' && parsed === null}
+          style={styles.amount}
+          contentStyle={[styles.amountText, figure, tabularNums]}
+          outlineStyle={styles.amountOutline}
         />
         <View style={styles.ops}>
           {OPS.map(([label, ch]) => (
-            <Button key={ch} mode="outlined" compact onPress={() => addOp(ch)}>
-              {label}
-            </Button>
+            <Pressable
+              key={ch}
+              accessibilityRole="button"
+              accessibilityLabel={`Operación ${label}`}
+              onPress={() => addOp(ch)}
+              style={[styles.op, { borderColor: c.outline, backgroundColor: c.elevation.level1 }]}
+            >
+              <Text allowFontScaling style={[styles.opLabel, { color: c.onSurface }]}>{label}</Text>
+            </Pressable>
           ))}
         </View>
         {amount.trim() !== '' &&
           (parsed === null ? (
             <HelperText type="error">Importe no válido</HelperText>
           ) : (
-            <Text variant="titleMedium" style={styles.result}>= {formatMoney(parsed, cur)}</Text>
+            <Text variant="titleMedium" style={[styles.result, tabularNums]}>= {formatMoney(parsed, cur)}</Text>
           ))}
 
-        <Text variant="labelLarge" style={styles.label}>Categoría</Text>
-        <View style={styles.chips}>
-          {cats.map((k) => (
-            <Chip key={k.id} selected={catId === k.id} showSelectedOverlay onPress={() => setCatId(catId === k.id ? null : k.id)}>
-              {k.name}
-            </Chip>
-          ))}
+        <Text variant="labelLarge" allowFontScaling style={styles.label}>Categoría</Text>
+        <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Categoría del gasto">
+          {cats.map((k) => {
+            const selected = catId === k.id;
+            const look = categoryAppearance(k);
+            const ink = inkOn(look.color);
+            return (
+              <Pressable
+                key={k.id}
+                accessibilityRole="radio"
+                accessibilityLabel={k.name}
+                accessibilityState={{ selected, checked: selected }}
+                onPress={() => setCatId(selected ? null : k.id)}
+                style={[
+                  styles.chip,
+                  {
+                    borderColor: look.color,
+                    backgroundColor: selected ? look.color : c.elevation.level1,
+                  },
+                ]}
+              >
+                <MaterialCommunityIcons name={look.icon as IconName} size={20} color={selected ? ink : look.color} />
+                <Text allowFontScaling variant="labelLarge" style={{ color: selected ? ink : c.onSurface }}>{k.name}</Text>
+              </Pressable>
+            );
+          })}
         </View>
 
         <TextInput mode="outlined" label="Concepto (opcional)" value={concept} onChangeText={setConcept} style={styles.label} />
 
         <DateField value={date} onChange={setDate} />
 
-        <Button mode="contained" onPress={save} disabled={!canSave} style={styles.label}>Guardar</Button>
+        <Button mode="contained" onPress={save} disabled={!canSave} style={styles.label} contentStyle={tapContent}>Guardar</Button>
         {editId !== null && (
           <Button textColor={c.error} onPress={() => setAskDelete(true)} disabled={busy} style={styles.label}>Borrar</Button>
         )}
@@ -166,8 +206,25 @@ export default function Gasto() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: 16, paddingBottom: 32 },
-  ops: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
-  result: { marginTop: 8 },
+  center: { textAlign: 'center' },
+  amount: { marginTop: 4, backgroundColor: 'transparent' },
+  amountText: { fontSize: 40, lineHeight: 48, textAlign: 'center', minHeight: 72 },
+  amountOutline: { borderRadius: 16 },
+  ops: { flexDirection: 'row', marginTop: 8, gap: 6 },
+  op: { flex: 1, minWidth: 48, minHeight: 48, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  opLabel: { fontSize: 22, lineHeight: 28 },
+  result: { marginTop: 8, textAlign: 'center' },
   label: { marginTop: 16 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  chip: {
+    minHeight: 48,
+    minWidth: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 24,
+    borderWidth: 2,
+  },
 });

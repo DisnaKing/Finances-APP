@@ -1,7 +1,25 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { billVisible, monthSummary, parseBankInitial, reactivationPlan, yearSummary, type MonthInput } from '@/src/lib/calc';
+import {
+  accruedInterest,
+  bankBalance,
+  billVisible,
+  investmentsTotal,
+  monthSummary,
+  parseBankInitial,
+  patrimonioAsOf,
+  patrimonioTotal,
+  reactivationPlan,
+  savingsTotal,
+  yearSummary,
+  type GoalHistory,
+  type InvestmentHistory,
+  type MonthFlow,
+  type MonthInput,
+} from '@/src/lib/calc';
+import { categoryAppearance, withCategoryDefaults } from '@/src/lib/categoryStyle';
 import { norm, validateBackup, type ImportPlan } from '@/src/lib/importXlsx';
 import { addMonths, currentMonth, monthOf, monthRange, today } from '@/src/lib/month';
+import { parseThemePreference, type ThemePreference } from '@/src/lib/themePref';
 
 // Solo runAsync/getAllAsync/withTransactionAsync: withExclusiveTransactionAsync usa otra conexión
 // con foreign_keys OFF y no dispararía las cascadas.
@@ -20,7 +38,7 @@ const tx = (db: SQLiteDatabase, fn: () => Promise<void>) => write(() => db.withT
 /** Fecha de un pago nuevo: hoy si cae en `month`, si no el día 1. */
 const paymentDate = (month: string) => (monthOf(today()) === month ? today() : `${month}-01`);
 
-export type Category = { id: number; name: string };
+export type Category = { id: number; name: string; color: string | null; icon: string | null; sort: number };
 export type Income = { id: number; month: string; concept: string; budget: number; amount: number };
 export type Bill = {
   id: number;
@@ -38,18 +56,20 @@ export type Expense = {
   amount: number;
   category_id: number | null;
   category_name: string | null;
+  category_color: string | null;
+  category_icon: string | null;
 };
 
 // --- Ajustes y categorías ---
 
-export async function getSettings(db: SQLiteDatabase): Promise<{ currency: string; bankInitial: number }> {
+export async function getSettings(db: SQLiteDatabase): Promise<{ currency: string; bankInitial: number; theme: ThemePreference }> {
   const rows = await db.getAllAsync<{ key: string; value: string }>('SELECT key, value FROM settings');
   const s = Object.fromEntries(rows.map((r) => [r.key, r.value]));
-  return { currency: s.currency ?? '€', bankInitial: parseBankInitial(s.bank_initial) };
+  return { currency: s.currency ?? '€', bankInitial: parseBankInitial(s.bank_initial), theme: parseThemePreference(s.theme) };
 }
 
 export const listCategories = (db: SQLiteDatabase) =>
-  db.getAllAsync<Category>('SELECT id, name FROM category ORDER BY sort, id');
+  db.getAllAsync<Category>('SELECT id, name, color, icon, sort FROM category ORDER BY sort, id');
 
 // --- Ingresos ---
 
@@ -159,7 +179,7 @@ export const deletePayment = (db: SQLiteDatabase, billId: number, month: string)
 // --- Gastos ---
 
 const EXPENSE_SELECT = `SELECT e.id, e.date, e.concept, e.amount, e.category_id,
-  c.name AS category_name
+  c.name AS category_name, c.color AS category_color, c.icon AS category_icon
   FROM expense e LEFT JOIN category c ON c.id = e.category_id`;
 
 export function listExpenses(db: SQLiteDatabase, month: string) {
@@ -385,6 +405,99 @@ export async function dataYears(db: SQLiteDatabase): Promise<[number, number] | 
   return r?.a && r.b ? [Number(r.a), Number(r.b)] : null;
 }
 
+const groupContribs = (rows: { target_id: number; date: string; amount: number }[]) => {
+  const map = new Map<number, { date: string; amount: number }[]>();
+  for (const r of rows) {
+    const list = map.get(r.target_id) ?? [];
+    list.push({ date: r.date, amount: r.amount });
+    map.set(r.target_id, list);
+  }
+  return map;
+};
+
+/**
+ * Piezas para reconstruir el patrimonio a coste en cualquier mes pasado:
+ * flujos mensuales (restante), metas con sus aportaciones e inversiones a coste.
+ */
+export async function patrimonioContext(db: SQLiteDatabase): Promise<{
+  currency: string;
+  bankInitial: number;
+  flows: MonthFlow[];
+  goals: GoalHistory[];
+  investments: InvestmentHistory[];
+}> {
+  const [st, goals, goalRows, invs, invRows, range] = await Promise.all([
+    getSettings(db),
+    listGoals(db),
+    db.getAllAsync<{ target_id: number; date: string; amount: number }>(
+      "SELECT target_id, date, amount FROM contribution WHERE kind = 'savings'",
+    ),
+    listInvestments(db),
+    db.getAllAsync<{ target_id: number; date: string; amount: number }>(
+      "SELECT target_id, date, amount FROM contribution WHERE kind = 'investment'",
+    ),
+    dataYears(db),
+  ]);
+  const flows: MonthFlow[] = [];
+  if (range) {
+    for (let y = range[0]; y <= range[1]; y++) {
+      const months = await yearInputs(db, y);
+      months.forEach((m, i) => {
+        flows.push({ month: `${y}-${String(i + 1).padStart(2, '0')}`, remaining: monthSummary(m).remaining });
+      });
+    }
+  }
+  const gmap = groupContribs(goalRows);
+  const imap = groupContribs(invRows);
+  return {
+    currency: st.currency,
+    bankInitial: st.bankInitial,
+    flows,
+    goals: goals.map((g) => ({
+      initial: g.initial,
+      interestRate: g.interest_rate,
+      startDate: g.start_date,
+      contribs: gmap.get(g.id) ?? [],
+    })),
+    investments: invs.map((i) => ({ initial: i.initial, contribs: imap.get(i.id) ?? [] })),
+  };
+}
+
+/** Patrimonio (a coste) de los 12 meses de `year`. Los meses futuros quedan en null. */
+export async function yearPatrimonio(db: SQLiteDatabase, year: number, asOf: string): Promise<(number | null)[]> {
+  const ctx = await patrimonioContext(db);
+  return Array.from({ length: 12 }, (_, i) => {
+    const month = `${year}-${String(i + 1).padStart(2, '0')}`;
+    return patrimonioAsOf(month, asOf, ctx)?.total ?? null;
+  });
+}
+
+/** Patrimonio real de hoy: ahorros (con interés abonado) + inversiones a mercado + cuenta del banco. */
+export async function currentPatrimonio(db: SQLiteDatabase): Promise<{
+  currency: string;
+  savings: number;
+  investments: number;
+  bank: number;
+  total: number;
+}> {
+  const [st, goals, invs, remaining] = await Promise.all([
+    getSettings(db),
+    listGoals(db),
+    listInvestments(db),
+    accumulatedRemaining(db),
+  ]);
+  const interest: Record<number, number> = {};
+  const now = today();
+  for (const g of goals) {
+    if (g.interest_rate <= 0) continue;
+    interest[g.id] = accruedInterest(g.interest_rate, g.initial, await goalContribs(db, g.id), now, g.start_date);
+  }
+  const savings = savingsTotal(goals, interest);
+  const investments = investmentsTotal(invs);
+  const bank = bankBalance(st.bankInitial, remaining);
+  return { currency: st.currency, savings, investments, bank, total: patrimonioTotal(savings, investments, bank) };
+}
+
 /** Restante acumulado de todos los meses con datos (misma cifra que Totales → Total). */
 export async function accumulatedRemaining(db: SQLiteDatabase): Promise<number> {
   const range = await dataYears(db);
@@ -403,17 +516,33 @@ const setSetting = (db: SQLiteDatabase, key: string, value: string) =>
 
 export const setCurrency = (db: SQLiteDatabase, currency: string) => write(() => setSetting(db, 'currency', currency));
 
+/** Preferencia de tema: sistema, claro u oscuro. */
+export const setTheme = (db: SQLiteDatabase, theme: ThemePreference) => write(() => setSetting(db, 'theme', theme));
+
 /** Offset interno de la cuenta del banco, en céntimos enteros (puede ser negativo). */
 export const setBankInitial = (db: SQLiteDatabase, cents: number) =>
   write(() => setSetting(db, 'bank_initial', String(Math.trunc(cents))));
 
 // Nombre repetido: lanza (UNIQUE) y el llamador lo muestra junto al campo.
 // category.kind sigue en el esquema (NOT NULL, heredado del 50/30/20) pero ya no se usa: se guarda 'needs'.
-export const addCategory = (db: SQLiteDatabase, name: string) =>
-  write(() => db.runAsync("INSERT INTO category (name, kind, sort) VALUES (?, 'needs', (SELECT COALESCE(MAX(sort), 0) + 1 FROM category))", name));
+// color/icon ausentes o inválidos se sustituyen por la semilla (por nombre o por el orden).
+export const addCategory = (db: SQLiteDatabase, name: string, color?: string | null, icon?: string | null) =>
+  write(async () => {
+    const n = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM category');
+    const look = categoryAppearance({ name, color, icon, sort: n?.n ?? 0 });
+    await db.runAsync(
+      "INSERT INTO category (name, kind, sort, color, icon) VALUES (?, 'needs', (SELECT COALESCE(MAX(sort), 0) + 1 FROM category), ?, ?)",
+      name,
+      look.color,
+      look.icon,
+    );
+  });
 
-export const updateCategory = (db: SQLiteDatabase, id: number, name: string) =>
-  write(() => db.runAsync('UPDATE category SET name = ? WHERE id = ?', name, id));
+export const updateCategory = (db: SQLiteDatabase, id: number, name: string, color: string, icon: string) =>
+  write(async () => {
+    const look = categoryAppearance({ name, color, icon });
+    await db.runAsync('UPDATE category SET name = ?, color = ?, icon = ? WHERE id = ?', name, look.color, look.icon, id);
+  });
 
 /** Sus gastos quedan sin categoría (ON DELETE SET NULL). */
 export const deleteCategory = (db: SQLiteDatabase, id: number) => write(() => db.runAsync('DELETE FROM category WHERE id = ?', id));
@@ -461,8 +590,18 @@ export const applyImport = (db: SQLiteDatabase, plan: ImportPlan) =>
 
     const cat = new Map((await db.getAllAsync<{ id: number; name: string }>('SELECT id, name FROM category')).map((c) => [norm(c.name), c.id]));
     for (const c of plan.categoriesNeeded) {
-      if (!cat.has(norm(c.name)))
-        cat.set(norm(c.name), await ins("INSERT INTO category (name, kind, sort) VALUES (?, 'needs', (SELECT COALESCE(MAX(sort), 0) + 1 FROM category))", c.name));
+      if (!cat.has(norm(c.name))) {
+        const look = categoryAppearance({ name: c.name, sort: cat.size });
+        cat.set(
+          norm(c.name),
+          await ins(
+            "INSERT INTO category (name, kind, sort, color, icon) VALUES (?, 'needs', (SELECT COALESCE(MAX(sort), 0) + 1 FROM category), ?, ?)",
+            c.name,
+            look.color,
+            look.icon,
+          ),
+        );
+      }
     }
 
     for (const i of plan.incomes) await ins('INSERT INTO income (month, concept, budget, amount) VALUES (?, ?, ?, ?)', i.month, i.concept, i.budget, i.amount);
@@ -493,13 +632,20 @@ export const restoreBackup = (db: SQLiteDatabase, json: unknown) =>
     for (const t of [...BACKUP_TABLES].reverse()) await db.runAsync(`DELETE FROM ${t}`);
     for (const t of BACKUP_TABLES)
       for (const row of backup.tables[t]) {
-        const cols = Object.keys(row);
+        // Copias anteriores a v9 no traen color ni icono: se rellenan aquí, sin pisar un valor válido.
+        const data = t === 'category' ? withCategoryDefaults(row) : row;
+        const cols = Object.keys(data);
         if (!cols.length) continue;
-        await db.runAsync(`INSERT INTO ${t} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, ...cols.map((c) => row[c]));
+        await db.runAsync(
+          `INSERT INTO ${t} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
+          ...cols.map((c) => data[c as keyof typeof data]),
+        );
       }
     // Copias anteriores a v6 no traen el offset de la cuenta: se deja a 0.
     await db.runAsync("INSERT OR IGNORE INTO settings (key, value) VALUES ('bank_initial', '0')");
     await db.runAsync("INSERT OR IGNORE INTO settings (key, value) VALUES ('currency', '€')");
+    // Copias anteriores a v8 no traen la preferencia de tema: se sigue el sistema.
+    await db.runAsync("INSERT OR IGNORE INTO settings (key, value) VALUES ('theme', 'system')");
   });
 
 /** Movimientos para el CSV: [fecha, tipo, concepto, categoría/destino, importe en céntimos]. */

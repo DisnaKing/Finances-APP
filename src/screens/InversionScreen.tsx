@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Dialog, HelperText, List, Portal, Text, TextInput } from 'react-native-paper';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { AmountField } from '@/src/components/AmountField';
 import { ConfirmDialog } from '@/src/components/ConfirmDialog';
 import { ContribDialog } from '@/src/components/ContribDialog';
+import { ContextualFab } from '@/src/components/ContextualFab';
 import { DateField, validDate } from '@/src/components/DateField';
+import { PickTargetDialog } from '@/src/components/PickTargetDialog';
 import { UnitsField } from '@/src/components/UnitsField';
-import { AddExpenseFab, HeroCard, HeroStat } from '@/src/components/ui';
+import { HeroCard, HeroStat } from '@/src/components/ui';
 import { useGuard } from '@/src/components/useGuard';
 import { useKeyboardHeight } from '@/src/components/useKeyboardHeight';
 import * as q from '@/src/db/queries';
@@ -16,6 +18,7 @@ import { onQuotesUpdated, refreshQuotes } from '@/src/db/quotesSync';
 import { avgBuyPrice, contribUnits, investmentCostOnly, investmentCurrentValue, investmentStats, investmentTotalUnits, investmentTotals } from '@/src/lib/calc';
 import { centsToInput, formatMoney, formatPct, formatSignedMoney, formatUnits, parseAmount, parseUnits, unitsToInput } from '@/src/lib/money';
 import { formatDate, today } from '@/src/lib/month';
+import { fabIntent, pickOrSingle } from '@/src/lib/nav';
 import { toneColor, useAppTheme } from '@/src/theme';
 import { tabularNums } from '@/src/typography';
 
@@ -25,6 +28,7 @@ type Dlg =
   | { t: 'inv'; inv: q.Investment | null }
   | { t: 'value'; inv: q.Investment; value: number }
   | { t: 'contrib'; targetId: number; title: string; defaultAmount: number; c: q.Contribution | null }
+  | { t: 'pick' }
   | null;
 
 function InvDialog(p: {
@@ -124,7 +128,7 @@ function ValueDialog(p: { inv: q.Investment; value: number; onClose: (changed: b
   );
 }
 
-export default function Inversion() {
+export function InversionScreen({ showFab }: { showFab: boolean }) {
   const db = useSQLiteContext();
   const c = useAppTheme().colors;
   const [cur, setCur] = useState('€');
@@ -171,6 +175,23 @@ export default function Inversion() {
   );
   const tot = investmentTotals(rows.map((x) => ({ contributed: x.s.contributed, value: x.value })));
   const gainColor = (g: number) => toneColor(g, c);
+  const intent = fabIntent(invs.length);
+  const openContrib = (inv: q.Investment) =>
+    setDlg({ t: 'contrib', targetId: inv.id, title: inv.name, defaultAmount: inv.monthly, c: null });
+  const startAportar = () => {
+    const pick = pickOrSingle(invs);
+    if (pick.mode === 'single') openContrib(pick.item);
+    else if (pick.mode === 'pick') setDlg({ t: 'pick' });
+  };
+  const fabActions =
+    intent.kind === 'create'
+      ? [{ id: 'inv', label: 'Nueva inversión', icon: 'plus', accessibilityLabel: 'Nueva inversión', onPress: () => setDlg({ t: 'inv', inv: null }) }]
+      : [
+          ...(intent.canContribute
+            ? [{ id: 'contrib', label: 'Aportar a un activo', icon: 'cash-plus', accessibilityLabel: 'Aportar a una inversión', onPress: startAportar }]
+            : []),
+          { id: 'inv', label: 'Nueva inversión', icon: 'plus', accessibilityLabel: 'Nueva inversión', onPress: () => setDlg({ t: 'inv' as const, inv: null }) },
+        ];
 
   return (
     <View style={[styles.flex, { backgroundColor: c.background }]}>
@@ -272,8 +293,20 @@ export default function Inversion() {
             onClose={close}
           />
         )}
+        {dlg?.t === 'pick' && (
+          <PickTargetDialog
+            title="¿A qué activo aportas?"
+            items={invs.map((inv) => ({ id: inv.id, name: inv.name }))}
+            onPick={(id) => {
+              const inv = invs.find((x) => x.id === id);
+              if (inv) openContrib(inv);
+              else setDlg(null);
+            }}
+            onClose={() => setDlg(null)}
+          />
+        )}
       </Portal>
-      <AddExpenseFab />
+      {showFab && <ContextualFab accessibilityLabel="Añadir en inversión" actions={fabActions} />}
     </View>
   );
 }

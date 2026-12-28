@@ -20,14 +20,15 @@ Leer junto a `PLAN.md` (qué y por qué) y `CLAUDE.md` (restricciones). Si algo 
 ```
 app/                    rutas expo-router
   _layout.tsx           PaperProvider + SQLiteProvider + tema Sistema/Claro/Oscuro (persistido)
-  (tabs)/_layout.tsx    4 pestañas: index (Inicio), mes, ahorro, inversion
+  (tabs)/_layout.tsx    5 pestañas: index (Inicio), mes, patrimonio, deudas, totales. Engranaje de Ajustes en el encabezado.
   (tabs)/index.tsx      Inicio
   (tabs)/mes.tsx        Movimientos del mes
-  (tabs)/ahorro.tsx     Metas de ahorro
-  (tabs)/inversion.tsx  Cartera
+  (tabs)/patrimonio.tsx Patrimonio: subpestañas Ahorro | Inversión
+  (tabs)/deudas.tsx     Deudas
+  (tabs)/totales.tsx    Totales: subpestañas Anual | Total
   gasto.tsx             modal: añadir/editar gasto
-  deudas.tsx, ajustes.tsx   (desde menú de Inicio)
-  (tabs)/totales.tsx   (pestaña Totales con dos subpestañas: Anual | Total)
+  ajustes.tsx           Ajustes (engranaje del encabezado)
+  ahorro.tsx, inversion.tsx  redirecciones a /patrimonio?vista=
 src/
   theme.ts              esquemas MD3 claro/oscuro (paleta en lib/palette.ts)
   lib/palette.ts        tokens de color Fintech y pares de contraste
@@ -137,7 +138,8 @@ El patrimonio se muestra aunque aún no haya movimientos mensuales.
 - `formatMoney(cents, currency)` → `1.234,56 €`.
 
 ## UX
-- Español. Botón "+" (FAB) en todas las pestañas → modal de gasto: importe (teclado numérico + expresión, muestra el resultado), categoría (chips), concepto, fecha (hoy por defecto). Guardar en ≤3 toques.
+- Español. FAB "+" contextual: en Inicio y Mes abre el modal de gasto (importe con teclado numérico + expresión, categoría, concepto, fecha = hoy; guardar en ≤3 toques). En Patrimonio permite aportar o crear meta/activo según la subpestaña. En Deudas permite registrar un pago o crear una deuda. En Totales el FAB se oculta para no tapar el gráfico ni las tablas.
+- Ajustes: icono de engranaje persistente en el encabezado de las pestañas principales.
 - Selector de mes compartido (contexto o parámetro) en Inicio y Mes; por defecto el mes actual.
 - Mes: secciones Ingresos (editar importes, añadir concepto; si el mes no tiene ingresos, copiar los conceptos del mes anterior con importe 0 o crear Sueldo/Ingresos extra/Otros), Facturas (check = pagada; al marcar sin pago crea uno con el importe mensual de la factura), Gastos (lista por fecha desc, tocar para editar, borrar con confirmación).
 - Estados vacíos con una línea y una acción. Errores de validación junto al campo.

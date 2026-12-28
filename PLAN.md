@@ -72,8 +72,8 @@ Todo lo demás (totales, restante, progreso, NPER, amortización, rendimiento) e
 | heroAccent | `#3DDC97` | `#3DDC97` | Cifra positiva dentro de la tarjeta hero |
 | error / negativo | `#C2413A` | `#FF8A7A` | Saldo negativo, pérdidas (siempre con signo − o +) |
 
-- **Navegación inferior** (5 pestañas): Inicio · Mes · Ahorro · Inversión · Totales (subpestañas Anual | Total). Deudas y Ajustes se abren desde el menú de Inicio.
-- **FAB "+"** fijo en todas las pestañas para añadir un gasto.
+- **Navegación inferior** (5 pestañas): Inicio · Mes · Patrimonio (subpestañas Ahorro | Inversión) · Deudas · Totales (subpestañas Anual | Total). Ajustes se abre con el engranaje del encabezado.
+- **FAB "+"** contextual: gasto en Inicio y Mes; aportar o crear meta/activo en Patrimonio; pagar o crear deuda en Deudas; oculto en Totales.
 
 ## 5. Fases
 | Fase | Entrega | Hecho cuando |

@@ -1,23 +1,15 @@
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { PixelRatio, StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { FAB, Text } from 'react-native-paper';
+import { Text } from 'react-native-paper';
+import { ContextualFab } from '@/src/components/ContextualFab';
 import { useThemePreference } from '@/src/components/ThemePreference';
 import { useAppTheme } from '@/src/theme';
 import { figureText, tabularNums } from '@/src/typography';
 
-/** FAB "+" hacia /gasto, igual en todas las pantallas. */
+/** FAB "+" hacia /gasto (Inicio y Mes). */
 export function AddExpenseFab() {
-  const { colors } = useAppTheme();
-  return (
-    <FAB
-      icon="plus"
-      accessibilityLabel="Añadir gasto"
-      color={colors.onPrimary}
-      style={[styles.fab, { backgroundColor: colors.primary }]}
-      onPress={() => router.navigate('/gasto')}
-    />
-  );
+  return <ContextualFab accessibilityLabel="Añadir gasto" onPress={() => router.navigate('/gasto')} />;
 }
 
 /** Estilo de cifra: Inter Bold si la fuente cargó, si no el peso del sistema. Siempre tabular. */
@@ -88,7 +80,6 @@ export function HeroStat({ label, value, end }: { label: string; value: string; 
 }
 
 const styles = StyleSheet.create({
-  fab: { position: 'absolute', right: 16, bottom: 16, borderRadius: 14 },
   hero: { borderRadius: 14, padding: 16, borderWidth: 1 },
   stat: { flex: 1, minWidth: 0 },
 });

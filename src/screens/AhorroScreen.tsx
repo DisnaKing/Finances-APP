@@ -1,18 +1,21 @@
 import { useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Dialog, HelperText, List, Portal, ProgressBar, Switch, Text, TextInput, useTheme } from 'react-native-paper';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { AmountField } from '@/src/components/AmountField';
 import { DateField, validDate } from '@/src/components/DateField';
 import { ConfirmDialog } from '@/src/components/ConfirmDialog';
 import { ContribDialog } from '@/src/components/ContribDialog';
-import { AddExpenseFab, HeroCard, HeroStat } from '@/src/components/ui';
+import { ContextualFab } from '@/src/components/ContextualFab';
+import { PickTargetDialog } from '@/src/components/PickTargetDialog';
+import { HeroCard, HeroStat } from '@/src/components/ui';
 import { useGuard } from '@/src/components/useGuard';
 import { useKeyboardHeight } from '@/src/components/useKeyboardHeight';
 import * as q from '@/src/db/queries';
 import { accruedInterest, goalStats, yearlyInterest } from '@/src/lib/calc';
 import { centsToInput, formatMoney, formatPct, parseAmount } from '@/src/lib/money';
+import { fabIntent, pickOrSingle } from '@/src/lib/nav';
 import { tabularNums } from '@/src/typography';
 import { formatDate, today } from '@/src/lib/month';
 
@@ -21,6 +24,7 @@ const parse = (t: string) => (t.trim() === '' ? 0 : parseAmount(t)); // vacío =
 type Dlg =
   | { t: 'goal'; goal: q.Goal | null }
   | { t: 'contrib'; targetId: number; title: string; defaultAmount: number; c: q.Contribution | null }
+  | { t: 'pick' }
   | null;
 
 function GoalDialog(p: {
@@ -111,7 +115,7 @@ function GoalDialog(p: {
   );
 }
 
-export default function Ahorro() {
+export function AhorroScreen({ showFab }: { showFab: boolean }) {
   const db = useSQLiteContext();
   const c = useTheme().colors;
   const [cur, setCur] = useState('€');
@@ -151,6 +155,23 @@ export default function Ahorro() {
   const stats = goals.map((g) => ({ g, s: goalStats(g, g.contrib + (accrued[g.id] ?? 0)) }));
   const saved = stats.reduce((a, x) => a + x.s.total, 0);
   const left = stats.reduce((a, x) => a + x.s.left, 0);
+  const intent = fabIntent(goals.length);
+  const openContrib = (g: q.Goal) =>
+    setDlg({ t: 'contrib', targetId: g.id, title: g.name, defaultAmount: g.min_monthly, c: null });
+  const startAportar = () => {
+    const pick = pickOrSingle(goals);
+    if (pick.mode === 'single') openContrib(pick.item);
+    else if (pick.mode === 'pick') setDlg({ t: 'pick' });
+  };
+  const fabActions =
+    intent.kind === 'create'
+      ? [{ id: 'goal', label: 'Nueva meta', icon: 'plus', accessibilityLabel: 'Nueva meta de ahorro', onPress: () => setDlg({ t: 'goal', goal: null }) }]
+      : [
+          ...(intent.canContribute
+            ? [{ id: 'contrib', label: 'Aportar a una meta', icon: 'cash-plus', accessibilityLabel: 'Aportar a una meta de ahorro', onPress: startAportar }]
+            : []),
+          { id: 'goal', label: 'Nueva meta', icon: 'plus', accessibilityLabel: 'Nueva meta de ahorro', onPress: () => setDlg({ t: 'goal' as const, goal: null }) },
+        ];
 
   return (
     <View style={[styles.flex, { backgroundColor: c.background }]}>
@@ -225,8 +246,20 @@ export default function Ahorro() {
             onClose={close}
           />
         )}
+        {dlg?.t === 'pick' && (
+          <PickTargetDialog
+            title="¿A qué meta aportas?"
+            items={goals.map((g) => ({ id: g.id, name: g.name }))}
+            onPick={(id) => {
+              const g = goals.find((x) => x.id === id);
+              if (g) openContrib(g);
+              else setDlg(null);
+            }}
+            onClose={() => setDlg(null)}
+          />
+        )}
       </Portal>
-      <AddExpenseFab />
+      {showFab && <ContextualFab accessibilityLabel="Añadir en ahorro" actions={fabActions} />}
     </View>
   );
 }

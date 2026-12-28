@@ -45,8 +45,7 @@ export function ContextualFab({
       <FAB
         icon={open ? 'close' : 'plus'}
         accessibilityLabel={open ? 'Cerrar acciones' : accessibilityLabel}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: menu ? open : undefined }}
+        accessibilityState={menu ? { expanded: open } : undefined}
         color={colors.onPrimary}
         style={[styles.fab, { backgroundColor: colors.primary }]}
         onPress={press}

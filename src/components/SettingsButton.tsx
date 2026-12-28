@@ -11,7 +11,6 @@ export function SettingsButton() {
       size={24}
       iconColor={colors.onBackground}
       accessibilityLabel="Ajustes"
-      accessibilityRole="button"
       onPress={() => router.push('/ajustes')}
       style={{ margin: 0, width: 48, height: 48 }}
     />

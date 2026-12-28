@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Dialog, HelperText, List, Portal, Text, TextInput } from 'react-native-paper';
+import { Button, Dialog, HelperText, Portal, Text, TextInput } from 'react-native-paper';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { AmountField } from '@/src/components/AmountField';
@@ -10,6 +10,7 @@ import { ContextualFab } from '@/src/components/ContextualFab';
 import { DateField, validDate } from '@/src/components/DateField';
 import { PickTargetDialog } from '@/src/components/PickTargetDialog';
 import { UnitsField } from '@/src/components/UnitsField';
+import { CategoryBadge, EmptyState, FinCard, SignedFigure, tapContent } from '@/src/components/cards';
 import { HeroCard, HeroStat } from '@/src/components/ui';
 import { useGuard } from '@/src/components/useGuard';
 import { useKeyboardHeight } from '@/src/components/useKeyboardHeight';
@@ -27,6 +28,7 @@ const parse = (t: string) => (t.trim() === '' ? 0 : parseAmount(t)); // vacío =
 type Dlg =
   | { t: 'inv'; inv: q.Investment | null }
   | { t: 'value'; inv: q.Investment; value: number }
+  | { t: 'detail'; inv: q.Investment }
   | { t: 'contrib'; targetId: number; title: string; defaultAmount: number; c: q.Contribution | null }
   | { t: 'pick' }
   | null;
@@ -83,7 +85,7 @@ function InvDialog(p: {
           </Button>
         )}
         <Button onPress={() => p.onClose(false)}>Cancelar</Button>
-        <Button onPress={save} disabled={!ok}>Guardar</Button>
+        <Button onPress={save} disabled={!ok} contentStyle={tapContent}>Guardar</Button>
       </Dialog.Actions>
     </Dialog>
     {askDel && inv && (
@@ -122,7 +124,74 @@ function ValueDialog(p: { inv: q.Investment; value: number; onClose: (changed: b
       </Dialog.ScrollArea>
       <Dialog.Actions>
         <Button onPress={() => p.onClose(false)}>Cancelar</Button>
-        <Button onPress={save} disabled={!ok}>Guardar</Button>
+        <Button onPress={save} disabled={!ok} contentStyle={tapContent}>Guardar</Button>
+      </Dialog.Actions>
+    </Dialog>
+  );
+}
+
+function AssetDetail(p: {
+  inv: q.Investment;
+  value: number;
+  contributed: number;
+  gain: number;
+  gainPct: number;
+  avg: number | null;
+  currency: string;
+  onClose: () => void;
+  onEdit: () => void;
+  onContrib: () => void;
+  onValue: () => void;
+  onDelete: () => void;
+}) {
+  const c = useAppTheme().colors;
+  const m = (x: number) => formatMoney(x, p.currency);
+  const valued = p.inv.ticker ? p.inv.quote_cents !== null : p.inv.value_date !== null;
+  const units = investmentTotalUnits(p.inv);
+  return (
+    <Dialog visible onDismiss={p.onClose}>
+      <Dialog.Title>{p.inv.name}</Dialog.Title>
+      <Dialog.ScrollArea>
+        <ScrollView contentContainerStyle={styles.detailBody}>
+          <Text variant="headlineSmall" allowFontScaling style={tabularNums}>{m(p.value)}</Text>
+          {p.inv.ticker ? <Text variant="bodyMedium" allowFontScaling>{p.inv.ticker}</Text> : null}
+          {valued ? (
+            <SignedFigure cents={p.gain} currency={p.currency} />
+          ) : (
+            <Text variant="bodyLarge" allowFontScaling>{p.inv.ticker ? 'Sin precio todavía' : 'Sin valorar'}</Text>
+          )}
+          {valued && (
+            <Text variant="bodyMedium" allowFontScaling style={tabularNums}>
+              {formatPct(p.gainPct)} respecto a lo aportado
+            </Text>
+          )}
+          <Text variant="bodyLarge" allowFontScaling style={tabularNums}>Aportado {m(p.contributed)}</Text>
+          {units > 0 && <Text variant="bodyLarge" allowFontScaling style={tabularNums}>{formatUnits(units)} unidades</Text>}
+          {p.avg != null && <Text variant="bodyLarge" allowFontScaling style={tabularNums}>Precio medio de compra {m(p.avg)}</Text>}
+          {p.inv.ticker && p.inv.quote_cents !== null && p.inv.quote_at && (
+            <Text variant="bodyMedium" allowFontScaling style={tabularNums}>
+              {p.inv.ticker} a {m(p.inv.quote_cents)} · {formatDate(p.inv.quote_at.slice(0, 10))}
+            </Text>
+          )}
+          {p.inv.ticker && investmentCostOnly(p.inv) > 0 && (
+            <Text variant="bodyMedium" allowFontScaling style={tabularNums}>
+              {m(investmentCostOnly(p.inv))} sin unidades ni precio de compra: cuentan a coste
+            </Text>
+          )}
+          {!p.inv.ticker && p.inv.value_date && (
+            <Text variant="bodyMedium" allowFontScaling>Valor al {formatDate(p.inv.value_date)}</Text>
+          )}
+          <Text variant="bodyMedium" allowFontScaling style={{ color: c.onSurfaceVariant }}>
+            Aportación mensual {m(p.inv.monthly)}
+          </Text>
+          <Button mode="contained" onPress={p.onContrib} contentStyle={tapContent} style={styles.detailBtn}>Aportar</Button>
+          {!p.inv.ticker && <Button mode="outlined" onPress={p.onValue} contentStyle={tapContent}>Actualizar valor</Button>}
+          <Button mode="outlined" onPress={p.onEdit} contentStyle={tapContent}>Editar</Button>
+          <Button onPress={p.onDelete} textColor={c.negative} contentStyle={tapContent}>Borrar</Button>
+        </ScrollView>
+      </Dialog.ScrollArea>
+      <Dialog.Actions>
+        <Button onPress={p.onClose} contentStyle={tapContent}>Cerrar</Button>
       </Dialog.Actions>
     </Dialog>
   );
@@ -135,6 +204,7 @@ export function InversionScreen({ showFab }: { showFab: boolean }) {
   const [invs, setInvs] = useState<q.Investment[]>([]);
   const [regs, setRegs] = useState<q.Contribution[]>([]);
   const [dlg, setDlg] = useState<Dlg>(null);
+  const [askDel, setAskDel] = useState<q.Investment | null>(null);
   const seq = useRef(0);
 
   const load = useCallback(async () => {
@@ -195,7 +265,7 @@ export function InversionScreen({ showFab }: { showFab: boolean }) {
 
   return (
     <View style={[styles.flex, { backgroundColor: c.background }]}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         <HeroCard>
           <View style={styles.between}>
             <HeroStat label="Aportado" value={m(tot.contributed)} />
@@ -206,82 +276,99 @@ export function InversionScreen({ showFab }: { showFab: boolean }) {
           </Text>
         </HeroCard>
 
-        <Text variant="titleMedium" style={styles.title}>Activos</Text>
+        <Text variant="titleMedium" allowFontScaling style={styles.title}>Activos</Text>
         {invs.some((x) => x.ticker) && (
-          <Button icon="refresh" loading={refreshing} disabled={refreshing} onPress={refresh}>Actualizar precios</Button>
+          <Button icon="refresh" loading={refreshing} disabled={refreshing} onPress={refresh} contentStyle={tapContent}>Actualizar precios</Button>
         )}
         {msg !== '' && <HelperText type="info">{msg}</HelperText>}
         {invs.length === 0 && (
-          <View style={styles.empty}>
-            <Text variant="bodyMedium">Aún no tienes inversiones.</Text>
-            <Button onPress={() => setDlg({ t: 'inv', inv: null })}>Crea tu primera inversión</Button>
-          </View>
+          <EmptyState
+            icon="chart-line"
+            title="Aún no hay inversiones"
+            message="Añade un activo para seguir su valor y el rendimiento."
+            actionLabel="Crear inversión"
+            onAction={() => setDlg({ t: 'inv', inv: null })}
+          />
         )}
-        {rows.map(({ inv, value, s }) => (
-          <List.Item
-            key={inv.id}
-            title={inv.name}
-            description={() => (
-              <View>
-                <Text variant="bodySmall" style={tabularNums}>Aportado {m(s.contributed)}</Text>
-                {investmentTotalUnits(inv) > 0 && <Text variant="bodySmall" style={tabularNums}>{formatUnits(investmentTotalUnits(inv))} unidades</Text>}
-                {avg[inv.id] != null && <Text variant="bodySmall" style={tabularNums}>Precio medio de compra {m(avg[inv.id]!)}</Text>}
-                {inv.ticker ? (
-                  inv.quote_cents === null ? (
-                    <Text variant="bodySmall">{inv.ticker}: sin precio todavía</Text>
-                  ) : (
-                    <>
-                      <Text variant="bodySmall" style={[tabularNums, { color: gainColor(s.gain) }]}>
-                        Rendimiento {formatSignedMoney(s.gain, cur)} ({formatPct(s.gainPct)})
-                      </Text>
-                      <Text variant="bodySmall" style={tabularNums}>{inv.ticker} a {m(inv.quote_cents)} · {formatDate(inv.quote_at!.slice(0, 10))}</Text>
-                      {investmentCostOnly(inv) > 0 && <Text variant="bodySmall" style={tabularNums}>{m(investmentCostOnly(inv))} sin unidades ni precio de compra: cuentan a coste</Text>}
-                    </>
-                  )
-                ) : inv.value_date === null ? (
-                  <Text variant="bodySmall">Sin valorar</Text>
-                ) : (
-                  <>
-                    <Text variant="bodySmall" style={[tabularNums, { color: gainColor(s.gain) }]}>
-                      Rendimiento {formatSignedMoney(s.gain, cur)} ({formatPct(s.gainPct)})
-                    </Text>
-                    <Text variant="bodySmall">Valor al {formatDate(inv.value_date)}</Text>
-                  </>
-                )}
-                <View style={styles.actions}>
-                  {!inv.ticker && <Button compact onPress={() => setDlg({ t: 'value', inv, value })}>Actualizar valor</Button>}
-                  <Button compact onPress={() => setDlg({ t: 'contrib', targetId: inv.id, title: inv.name, defaultAmount: inv.monthly, c: null })}>Aportar</Button>
-                </View>
-              </View>
-            )}
-            right={() => <Text variant="bodyLarge" style={[styles.amt, tabularNums]}>{m(value)}</Text>}
-            onPress={() => setDlg({ t: 'inv', inv })}
-          />
-        ))}
-        {invs.length > 0 && <Button icon="plus" onPress={() => setDlg({ t: 'inv', inv: null })}>Añadir inversión</Button>}
+        {rows.map(({ inv, value, s }) => {
+          const valued = inv.ticker ? inv.quote_cents !== null : inv.value_date !== null;
+          const summary = !valued
+            ? (inv.ticker ? `${inv.ticker} · sin precio todavía` : 'Sin valorar')
+            : `${inv.ticker ? inv.ticker + ' · ' : ''}${formatSignedMoney(s.gain, cur)} (${formatPct(s.gainPct)})`;
+          return (
+            <FinCard
+              key={inv.id}
+              title={inv.name}
+              amount={m(value)}
+              amountColor={valued ? gainColor(s.gain) : undefined}
+              leading={<CategoryBadge icon={s.gain < 0 ? 'trending-down' : s.gain > 0 ? 'trending-up' : 'minus'} color={valued && s.gain !== 0 ? gainColor(s.gain) : c.primary} />}
+              summary={summary}
+              accessibilityLabel={`${inv.name}. Valor ${m(value)}. ${summary}`}
+              onPress={() => setDlg({ t: 'detail', inv })}
+              footer={valued ? <SignedFigure cents={s.gain} currency={cur} /> : undefined}
+            />
+          );
+        })}
+        {invs.length > 0 && (
+          <Button icon="plus" onPress={() => setDlg({ t: 'inv', inv: null })} contentStyle={tapContent}>Añadir inversión</Button>
+        )}
 
-        <Text variant="titleMedium" style={styles.title}>Registro</Text>
-        {regs.length === 0 && <Text variant="bodyMedium">Sin aportaciones todavía.</Text>}
-        {regs.map((r) => (
-          <List.Item
-            key={r.id}
-            title={r.target_name ?? 'Inversión borrada'}
-            description={(() => {
-              const u = contribUnits(r);
-              return formatDate(r.date) + (r.price != null ? ` · a ${m(r.price)}` : '') + (u !== null ? ` · ${formatUnits(u)} uds` : '');
-            })()}
-            descriptionStyle={tabularNums}
-            right={() => <Text variant="bodyLarge" style={[styles.amt, tabularNums]}>{m(r.amount)}</Text>}
-            onPress={() => {
-              const inv = invs.find((x) => x.id === r.target_id);
-              setDlg({ t: 'contrib', targetId: r.target_id, title: inv?.name ?? 'Inversión borrada', defaultAmount: inv?.monthly ?? 0, c: r });
-            }}
-          />
-        ))}
+        <Text variant="titleMedium" allowFontScaling style={styles.title}>Registro</Text>
+        {regs.length === 0 && (
+          <Text variant="bodyMedium" allowFontScaling style={{ color: c.onSurfaceVariant }}>Sin aportaciones todavía.</Text>
+        )}
+        {regs.map((r) => {
+          const u = contribUnits(r);
+          const summary = formatDate(r.date) + (r.price != null ? ` · a ${m(r.price)}` : '') + (u !== null ? ` · ${formatUnits(u)} uds` : '');
+          return (
+            <FinCard
+              key={r.id}
+              title={r.target_name ?? 'Inversión borrada'}
+              amount={m(r.amount)}
+              summary={summary}
+              accessibilityLabel={`Aportación a ${r.target_name ?? 'inversión borrada'}, ${m(r.amount)}, ${summary}`}
+              onPress={() => {
+                const inv = invs.find((x) => x.id === r.target_id);
+                setDlg({ t: 'contrib', targetId: r.target_id, title: inv?.name ?? 'Inversión borrada', defaultAmount: inv?.monthly ?? 0, c: r });
+              }}
+            />
+          );
+        })}
       </ScrollView>
 
       <Portal>
         {dlg?.t === 'inv' && <InvDialog inv={dlg.inv} onClose={close} />}
+        {dlg?.t === 'detail' && (() => {
+          const inv = invs.find((x) => x.id === dlg.inv.id) ?? dlg.inv;
+          const value = investmentCurrentValue(inv);
+          const s = investmentStats({ initial: inv.initial, current_value: value }, inv.contrib);
+          return (
+            <AssetDetail
+              inv={inv}
+              value={value}
+              contributed={s.contributed}
+              gain={s.gain}
+              gainPct={s.gainPct}
+              avg={avg[inv.id] ?? null}
+              currency={cur}
+              onClose={() => setDlg(null)}
+              onEdit={() => setDlg({ t: 'inv', inv })}
+              onContrib={() => setDlg({ t: 'contrib', targetId: inv.id, title: inv.name, defaultAmount: inv.monthly, c: null })}
+              onValue={() => setDlg({ t: 'value', inv, value })}
+              onDelete={() => setAskDel(inv)}
+            />
+          );
+        })()}
+        {askDel && (
+          <ConfirmDialog
+            msg={`¿Borrar "${askDel.name}" y todas sus aportaciones?`}
+            ok={() => q.deleteInvestment(db, askDel.id)}
+            onClose={(ch) => {
+              setAskDel(null);
+              if (ch) close(true);
+            }}
+          />
+        )}
         {dlg?.t === 'value' && <ValueDialog inv={dlg.inv} value={dlg.value} onClose={close} />}
         {dlg?.t === 'contrib' && (
           <ContribDialog
@@ -313,11 +400,14 @@ export function InversionScreen({ showFab }: { showFab: boolean }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { padding: 16, paddingBottom: 96 },
+  scroll: { flex: 1, marginBottom: 80 },
+  content: { padding: 16, paddingBottom: 24 },
   title: { marginTop: 24 },
   gap: { marginTop: 8 },
   between: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   empty: { alignItems: 'center', paddingVertical: 8 },
   actions: { flexDirection: 'row', marginLeft: -8 },
   amt: { alignSelf: 'center' },
+  detailBtn: { marginTop: 12 },
+  detailBody: { paddingVertical: 12, gap: 8 },
 });

@@ -1,7 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
-import { Text, type ColorValue } from 'react-native';
-import { View } from 'react-native';
+import { Text, View, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SettingsButton } from '@/src/components/SettingsButton';
 import { useThemePreference } from '@/src/components/ThemePreference';

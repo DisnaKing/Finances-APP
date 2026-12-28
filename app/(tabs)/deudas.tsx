@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Dialog, HelperText, List, Portal, ProgressBar, Text, TextInput } from 'react-native-paper';
+import { Button, Dialog, HelperText, Portal, Text, TextInput } from 'react-native-paper';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { AmountField } from '@/src/components/AmountField';
@@ -8,7 +8,8 @@ import { ConfirmDialog } from '@/src/components/ConfirmDialog';
 import { ContribDialog } from '@/src/components/ContribDialog';
 import { ContextualFab } from '@/src/components/ContextualFab';
 import { PickTargetDialog } from '@/src/components/PickTargetDialog';
-import { HeroCard, HeroStat } from '@/src/components/ui';
+import { CategoryBadge, EmptyState, FinCard, tapContent } from '@/src/components/cards';
+import { Bar, HeroCard, HeroStat } from '@/src/components/ui';
 import { DateField, validDate } from '@/src/components/DateField';
 import { fabIntent, pickOrSingle } from '@/src/lib/nav';
 import { useGuard } from '@/src/components/useGuard';
@@ -30,6 +31,7 @@ const short = (mo: string) => monthName(mo).replace(/^(\S{3})\S*/, '$1'); // "En
 type Paid = Record<number, Record<string, number>>;
 type Dlg =
   | { t: 'debt'; debt: q.Debt | null }
+  | { t: 'detail'; debt: q.Debt }
   | { t: 'contrib'; targetId: number; title: string; defaultAmount: number; c: q.Contribution | null }
   | { t: 'amort'; debt: q.Debt }
   | { t: 'pick' }
@@ -91,7 +93,7 @@ function DebtDialog(p: {
           </Button>
         )}
         <Button onPress={() => p.onClose(false)}>Cancelar</Button>
-        <Button onPress={save} disabled={!ok}>Guardar</Button>
+        <Button onPress={save} disabled={!ok} contentStyle={tapContent}>Guardar</Button>
       </Dialog.Actions>
     </Dialog>
     {askDel && debt && (
@@ -143,6 +145,48 @@ function AmortDialog(p: { debt: q.Debt; paid: Record<string, number>; cur: strin
   );
 }
 
+function DebtDetail(p: {
+  debt: q.Debt;
+  balance: number;
+  paidPct: number;
+  monthsLeft: number | null;
+  currency: string;
+  onClose: () => void;
+  onEdit: () => void;
+  onPay: () => void;
+  onAmort: () => void;
+  onDelete: () => void;
+}) {
+  const c = useAppTheme().colors;
+  const m = (x: number) => formatMoney(x, p.currency);
+  const status = p.balance <= 0 ? 'Liquidada' : p.monthsLeft === null ? 'No baja con el pago mínimo' : `${p.monthsLeft} ${p.monthsLeft === 1 ? 'mes restante' : 'meses restantes'}`;
+  return (
+    <Dialog visible onDismiss={p.onClose}>
+      <Dialog.Title>{p.debt.name}</Dialog.Title>
+      <Dialog.ScrollArea>
+        <ScrollView contentContainerStyle={styles.detailBody}>
+          <Text variant="headlineSmall" allowFontScaling style={tabularNums}>{m(p.balance)}</Text>
+          <Text variant="bodyLarge" allowFontScaling>{status}</Text>
+          <Bar progress={p.paidPct} height={8} color={c.primary} track={c.outlineVariant} />
+          <Text variant="bodyLarge" allowFontScaling style={tabularNums}>
+            {formatPct(p.paidPct, false)} pagado · mínimo {m(p.debt.min_payment)} · {formatPct(p.debt.annual_rate / 100, false)} anual
+          </Text>
+          <Text variant="bodyMedium" allowFontScaling style={{ color: c.onSurfaceVariant }}>
+            Deuda inicial {m(p.debt.principal)} · desde {formatDate(p.debt.start_date)}
+          </Text>
+          {p.balance > 0 && <Button mode="contained" onPress={p.onPay} contentStyle={tapContent} style={styles.detailBtn}>Pagar</Button>}
+          <Button mode="outlined" onPress={p.onAmort} contentStyle={tapContent}>Ver amortización</Button>
+          <Button mode="outlined" onPress={p.onEdit} contentStyle={tapContent}>Editar</Button>
+          <Button onPress={p.onDelete} textColor={c.negative} contentStyle={tapContent}>Borrar</Button>
+        </ScrollView>
+      </Dialog.ScrollArea>
+      <Dialog.Actions>
+        <Button onPress={p.onClose} contentStyle={tapContent}>Cerrar</Button>
+      </Dialog.Actions>
+    </Dialog>
+  );
+}
+
 export default function Deudas() {
   const db = useSQLiteContext();
   const c = useAppTheme().colors;
@@ -151,6 +195,7 @@ export default function Deudas() {
   const [paid, setPaid] = useState<Paid>({});
   const [regs, setRegs] = useState<q.Contribution[]>([]);
   const [dlg, setDlg] = useState<Dlg>(null);
+  const [askDel, setAskDel] = useState<q.Debt | null>(null);
   const seq = useRef(0);
 
   const load = useCallback(async () => {
@@ -204,7 +249,7 @@ export default function Deudas() {
 
   return (
     <View style={[styles.flex, { backgroundColor: c.background }]}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         {debts.length > 0 && (
           <HeroCard>
             <View style={styles.between}>
@@ -215,52 +260,46 @@ export default function Deudas() {
           </HeroCard>
         )}
 
-        <Text variant="titleMedium" style={styles.title}>Deudas</Text>
+        <Text variant="titleMedium" allowFontScaling style={styles.title}>Deudas</Text>
         {debts.length === 0 && (
-          <View style={styles.empty}>
-            <Text variant="bodyMedium">Aún no tienes deudas registradas.</Text>
-            <Button onPress={() => setDlg({ t: 'debt', debt: null })}>Añade tu primera deuda</Button>
-          </View>
+          <EmptyState
+            icon="credit-card-outline"
+            title="Sin deudas"
+            message="Si anotas una deuda verás el saldo y cuándo quedas libre."
+            actionLabel="Añadir deuda"
+            onAction={() => setDlg({ t: 'debt', debt: null })}
+          />
         )}
         {sum.order.map((id) => {
           const { d, s } = stats.get(id)!;
+          const status = s.currentBalance <= 0 ? 'Liquidada' : s.monthsLeft === null ? 'No baja con el mínimo' : `${s.monthsLeft} ${s.monthsLeft === 1 ? 'mes restante' : 'meses restantes'}`;
           return (
-            <List.Item
+            <FinCard
               key={id}
               title={d.name}
-              description={() => (
-                <View>
-                  <Text variant="bodySmall" style={tabularNums}>mín. {m(d.min_payment)} · {formatPct(d.annual_rate / 100, false)} anual</Text>
-                  <ProgressBar progress={s.paidPct} style={styles.bar} />
-                  <Text variant="bodySmall" style={tabularNums}>
-                    {formatPct(s.paidPct, false)} pagado
-                    {s.currentBalance <= 0 ? ' · liquidada' : s.monthsLeft === null ? ' · no baja con el mínimo' : ` · ${s.monthsLeft} ${s.monthsLeft === 1 ? 'mes restante' : 'meses restantes'}`}
-                  </Text>
-                  <Button compact style={styles.link} accessibilityLabel={`Ver amortización de ${d.name}`} onPress={() => setDlg({ t: 'amort', debt: d })}>Ver amortización</Button>
-                </View>
-              )}
-              right={() => (
-                <View style={styles.end}>
-                  <Text variant="bodyLarge" style={tabularNums}>{m(s.currentBalance)}</Text>
-                  {s.currentBalance > 0 && (
-                    <Button compact accessibilityLabel={`Pagar ${d.name}`} onPress={() => setDlg({ t: 'contrib', targetId: d.id, title: d.name, defaultAmount: Math.min(d.min_payment, s.currentBalance), c: null })}>Pagar</Button>
-                  )}
-                </View>
-              )}
-              onPress={() => setDlg({ t: 'debt', debt: d })}
+              amount={m(s.currentBalance)}
+              leading={<CategoryBadge icon="credit-card-outline" color={s.currentBalance <= 0 ? c.primary : c.negative} />}
+              summary={status}
+              accessibilityLabel={`${d.name}. Saldo ${m(s.currentBalance)}. ${status}. ${formatPct(s.paidPct, false)} pagado`}
+              onPress={() => setDlg({ t: 'detail', debt: d })}
             />
           );
         })}
-        {debts.length > 0 && <Button icon="plus" onPress={() => setDlg({ t: 'debt', debt: null })}>Añadir deuda</Button>}
+        {debts.length > 0 && (
+          <Button icon="plus" onPress={() => setDlg({ t: 'debt', debt: null })} contentStyle={tapContent}>Añadir deuda</Button>
+        )}
 
-        <Text variant="titleMedium" style={styles.title}>Registro</Text>
-        {regs.length === 0 && <Text variant="bodyMedium">Sin pagos todavía.</Text>}
+        <Text variant="titleMedium" allowFontScaling style={styles.title}>Registro</Text>
+        {regs.length === 0 && (
+          <Text variant="bodyMedium" allowFontScaling style={{ color: c.onSurfaceVariant }}>Sin pagos todavía.</Text>
+        )}
         {regs.map((r) => (
-          <List.Item
+          <FinCard
             key={r.id}
             title={r.target_name ?? 'Deuda borrada'}
-            description={formatDate(r.date)}
-            right={() => <Text variant="bodyLarge" style={[styles.amt, tabularNums]}>{m(r.amount)}</Text>}
+            amount={m(r.amount)}
+            summary={formatDate(r.date)}
+            accessibilityLabel={`Pago de ${r.target_name ?? 'deuda borrada'}, ${m(r.amount)}, ${formatDate(r.date)}`}
             onPress={() => {
               const debt = debts.find((x) => x.id === r.target_id);
               setDlg({ t: 'contrib', targetId: r.target_id, title: debt?.name ?? 'Deuda borrada', defaultAmount: debt?.min_payment ?? 0, c: r });
@@ -271,6 +310,34 @@ export default function Deudas() {
 
       <Portal>
         {dlg?.t === 'debt' && <DebtDialog debt={dlg.debt} cur={cur} onClose={close} />}
+        {dlg?.t === 'detail' && (() => {
+          const d = debts.find((x) => x.id === dlg.debt.id) ?? dlg.debt;
+          const s = stats.get(d.id)?.s ?? debtStats(d, paid[d.id] ?? {}, now);
+          return (
+            <DebtDetail
+              debt={d}
+              balance={s.currentBalance}
+              paidPct={s.paidPct}
+              monthsLeft={s.monthsLeft}
+              currency={cur}
+              onClose={() => setDlg(null)}
+              onEdit={() => setDlg({ t: 'debt', debt: d })}
+              onPay={() => setDlg({ t: 'contrib', targetId: d.id, title: d.name, defaultAmount: Math.min(d.min_payment, s.currentBalance), c: null })}
+              onAmort={() => setDlg({ t: 'amort', debt: d })}
+              onDelete={() => setAskDel(d)}
+            />
+          );
+        })()}
+        {askDel && (
+          <ConfirmDialog
+            msg={`¿Borrar la deuda "${askDel.name}" y todos sus pagos?`}
+            ok={() => q.deleteDebt(db, askDel.id)}
+            onClose={(ch) => {
+              setAskDel(null);
+              if (ch) close(true);
+            }}
+          />
+        )}
         {dlg?.t === 'contrib' && (
           <ContribDialog kind="debt" targetId={dlg.targetId} title={dlg.title} c={dlg.c} defaultAmount={dlg.defaultAmount} minDate={debts.find((x) => x.id === dlg.targetId)?.start_date} onClose={close} />
         )}
@@ -295,7 +362,8 @@ export default function Deudas() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { padding: 16, paddingBottom: 96 },
+  scroll: { flex: 1, marginBottom: 80 },
+  content: { padding: 16, paddingBottom: 24 },
   title: { marginTop: 24 },
   between: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   end: { alignItems: 'flex-end' },
@@ -306,4 +374,6 @@ const styles = StyleSheet.create({
   amt: { alignSelf: 'center' },
   row: { flexDirection: 'row', paddingVertical: 4, gap: 4 },
   legend: { flex: 1 },
+  detailBtn: { marginTop: 12 },
+  detailBody: { paddingVertical: 12, gap: 8 },
 });

@@ -358,3 +358,78 @@ export const calibrateBankInitial = (desiredBalance: number, remaining: number):
 /** Patrimonio total (solo activos): ahorros + inversiones + cuenta del banco. No resta deudas. */
 export const patrimonioTotal = (savings: number, investments: number, bank: number): number =>
   savings + investments + bank;
+
+// --- Patrimonio a una fecha pasada. Las cotizaciones no tienen histórico: las inversiones entran a coste. ---
+
+export type GoalHistory = {
+  initial: number;
+  interestRate: number;
+  startDate: string | null;
+  contribs: DatedAmount[];
+};
+
+export type InvestmentHistory = {
+  initial: number;
+  contribs: DatedAmount[];
+};
+
+export type MonthFlow = { month: string; remaining: number };
+
+export type PatrimonioPoint = { savings: number; investments: number; bank: number; total: number };
+
+function lastDay(month: string): string {
+  const [y, mo] = month.split('-').map(Number);
+  const d = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+  return `${month}-${String(d).padStart(2, '0')}`;
+}
+
+export function contributedUntil(items: DatedAmount[], untilDate: string): number {
+  return sum(items.filter((c) => c.date <= untilDate).map((c) => c.amount));
+}
+
+/** Saldo de la meta en `untilDate`. Sin fecha de creación, el inicial cuenta desde el principio. */
+export function savingsAsOf(goal: GoalHistory, untilDate: string): number {
+  const started = goal.startDate === null || goal.startDate <= untilDate;
+  const initial = started ? goal.initial : 0;
+  const contribs = goal.contribs.filter((c) => c.date <= untilDate);
+  const interest =
+    goal.interestRate > 0
+      ? accruedInterest(goal.interestRate, initial, contribs, untilDate, started ? goal.startDate : null)
+      : 0;
+  return initial + sum(contribs.map((c) => c.amount)) + interest;
+}
+
+/**
+ * Coste de la inversión en `untilDate`.
+ * Sin fecha de alta, el inicial cuenta desde la primera aportación o, si no hay, desde `asOf`
+ * (no se pinta en meses anteriores a que el activo exista en los datos).
+ */
+export function investmentCostAsOf(inv: InvestmentHistory, untilDate: string, asOf: string): number {
+  const first = inv.contribs.reduce<string | null>((min, c) => (min === null || c.date < min ? c.date : min), null);
+  const start = first ?? asOf;
+  const initial = untilDate >= start ? inv.initial : 0;
+  return initial + contributedUntil(inv.contribs, untilDate);
+}
+
+/** Cuenta del banco: offset + restante acumulado de los meses `<= month`. */
+export function bankAsOf(bankInitial: number, flows: MonthFlow[], month: string): number {
+  return bankBalance(bankInitial, sum(flows.filter((f) => f.month <= month).map((f) => f.remaining)));
+}
+
+/**
+ * Patrimonio al cierre de `month` (`YYYY-MM`).
+ * Meses posteriores al mes de `asOf` → null (no se inventa el futuro).
+ * El mes en curso cierra en `asOf`, no el día 31.
+ */
+export function patrimonioAsOf(
+  month: string,
+  asOf: string,
+  input: { bankInitial: number; flows: MonthFlow[]; goals: GoalHistory[]; investments: InvestmentHistory[] },
+): PatrimonioPoint | null {
+  if (!/^\d{4}-\d{2}$/.test(month) || month > asOf.slice(0, 7)) return null;
+  const until = month === asOf.slice(0, 7) ? asOf : lastDay(month);
+  const savings = sum(input.goals.map((g) => savingsAsOf(g, until)));
+  const investments = sum(input.investments.map((i) => investmentCostAsOf(i, until, asOf)));
+  const bank = bankAsOf(input.bankInitial, input.flows, month);
+  return { savings, investments, bank, total: patrimonioTotal(savings, investments, bank) };
+}

@@ -1,13 +1,16 @@
 import { useCallback, useRef, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Dialog, Divider, HelperText, List, Portal, Text, TextInput, useTheme } from 'react-native-paper';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Button, Dialog, HelperText, Portal, Text, TextInput } from 'react-native-paper';
 import { useFocusEffect } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { useSQLiteContext } from 'expo-sqlite';
 import { AmountField } from '@/src/components/AmountField';
+import { CategoryBadge, SettingsCard, tapContent } from '@/src/components/cards';
+import { CategoryPicker } from '@/src/components/CategoryPicker';
 import { ConfirmDialog } from '@/src/components/ConfirmDialog';
 import { ThemeSelector } from '@/src/components/ThemeSelector';
+import { categoryAppearance } from '@/src/lib/categoryStyle';
 import { useThemePreference } from '@/src/components/ThemePreference';
 import { saveFile } from '@/src/components/saveFile';
 import { useGuard } from '@/src/components/useGuard';
@@ -18,6 +21,7 @@ import { NOT_BUDGET, parseWorkbook, validateBackup } from '@/src/lib/importXlsx'
 import { backupName, toCsv } from '@/src/lib/export';
 import { centsToInput, formatMoney, parseAmount } from '@/src/lib/money';
 import { monthName, today } from '@/src/lib/month';
+import { useAppTheme } from '@/src/theme';
 import { tabularNums } from '@/src/typography';
 
 type Bill = Awaited<ReturnType<typeof q.listAllBills>>[number];
@@ -49,10 +53,13 @@ async function pickBytes(type: string[]): Promise<ArrayBuffer | null> {
   }
 }
 
-function CategoryDialog(p: { cat: q.Category | null; names: string[]; onClose: (changed: boolean) => void }) {
+function CategoryDialog(p: { cat: q.Category | null; names: string[]; count: number; onClose: (changed: boolean) => void }) {
   const { cat } = p;
   const db = useSQLiteContext();
+  const seed = categoryAppearance(cat ?? { name: '', sort: p.count });
   const [name, setName] = useState(cat?.name ?? '');
+  const [color, setColor] = useState(seed.color);
+  const [icon, setIcon] = useState(seed.icon);
   const [dbErr, setDbErr] = useState('');
   const [busy, run] = useGuard();
   const [askDel, setAskDel] = useState(false);
@@ -65,8 +72,8 @@ function CategoryDialog(p: { cat: q.Category | null; names: string[]; onClose: (
     if (!ok) return;
     return run(async () => {
       try {
-        if (cat) await q.updateCategory(db, cat.id, n);
-        else await q.addCategory(db, n);
+        if (cat) await q.updateCategory(db, cat.id, n, color, icon);
+        else await q.addCategory(db, n, color, icon);
       } catch (e) {
         setDbErr(/UNIQUE/i.test(String(e)) ? DUP_MSG : 'No se pudo guardar');
         throw e;
@@ -82,13 +89,14 @@ function CategoryDialog(p: { cat: q.Category | null; names: string[]; onClose: (
           <ScrollView keyboardShouldPersistTaps="handled">
             <TextInput mode="outlined" dense label="Nombre" value={name} error={!!err} onChangeText={(t) => { setName(t); setDbErr(''); }} />
             <HelperText type="error" visible={!!err}>{err}</HelperText>
+            <CategoryPicker color={color} icon={icon} onColor={setColor} onIcon={setIcon} />
             {cat && <HelperText type="info">Los cambios se aplican a todos los meses.</HelperText>}
           </ScrollView>
         </Dialog.ScrollArea>
         <Dialog.Actions>
           {cat && <Button disabled={busy} onPress={() => setAskDel(true)}>Borrar</Button>}
           <Button onPress={() => p.onClose(false)}>Cancelar</Button>
-          <Button onPress={save} disabled={!ok}>Guardar</Button>
+          <Button onPress={save} disabled={!ok} contentStyle={tapContent}>Guardar</Button>
         </Dialog.Actions>
       </Dialog>
       {askDel && cat && (
@@ -131,7 +139,7 @@ function BillDialog(p: { bill: Bill; onClose: (changed: boolean) => void }) {
       </Dialog.ScrollArea>
       <Dialog.Actions>
         <Button onPress={() => p.onClose(false)}>Cancelar</Button>
-        <Button onPress={save} disabled={!ok}>Guardar</Button>
+        <Button onPress={save} disabled={!ok} contentStyle={tapContent}>Guardar</Button>
       </Dialog.Actions>
     </Dialog>
   );
@@ -139,7 +147,7 @@ function BillDialog(p: { bill: Bill; onClose: (changed: boolean) => void }) {
 
 export default function Ajustes() {
   const db = useSQLiteContext();
-  const c = useTheme().colors;
+  const c = useAppTheme().colors;
   const { reload: reloadTheme } = useThemePreference();
   const [cur, setCur] = useState('€');
   const [bank, setBank] = useState('');
@@ -300,60 +308,83 @@ export default function Ajustes() {
   return (
     <View style={[styles.flex, { backgroundColor: c.background }]}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text variant="titleMedium">Apariencia</Text>
-        <ThemeSelector />
-        <HelperText type="info" visible>Sistema sigue el tema del dispositivo. El cambio se aplica al momento.</HelperText>
+        <SettingsCard icon="palette" title="Apariencia">
+          <ThemeSelector />
+          <HelperText type="info" visible>Sistema sigue el tema del dispositivo. El cambio se aplica al momento.</HelperText>
+        </SettingsCard>
 
-        <Divider style={styles.div} />
-        <Text variant="titleMedium">General</Text>
-        <HelperText type="error" visible={loadErr}>No se pudieron cargar los ajustes.</HelperText>
-        <TextInput mode="outlined" dense label="Moneda" value={cur} onChangeText={(t) => edit(() => setCur(t))} error={!!curErr} maxLength={4} autoCorrect={false} />
-        <HelperText type="error" visible={!!curErr}>{curErr}</HelperText>
-        <AmountField label="Saldo actual del banco" value={bank} onChange={(t) => edit(() => setBank(t))} error={bankErr} signed />
-        <HelperText type="info">Escribe el saldo que tienes hoy en el banco. A partir de ahora se actualizará solo con tus movimientos.</HelperText>
-        <Button mode="contained" onPress={saveGeneral} disabled={busy || !loaded || !!curErr || bankN === null}>Guardar</Button>
-        {saved && <HelperText type="info" visible>Guardado.</HelperText>}
+        <SettingsCard icon="cog" title="General">
+          <HelperText type="error" visible={loadErr}>No se pudieron cargar los ajustes.</HelperText>
+          <TextInput mode="outlined" dense label="Moneda" value={cur} onChangeText={(t) => edit(() => setCur(t))} error={!!curErr} maxLength={4} autoCorrect={false} />
+          <HelperText type="error" visible={!!curErr}>{curErr}</HelperText>
+          <AmountField label="Saldo actual del banco" value={bank} onChange={(t) => edit(() => setBank(t))} error={bankErr} signed />
+          <HelperText type="info">Escribe el saldo que tienes hoy en el banco. A partir de ahora se actualizará solo con tus movimientos.</HelperText>
+          <Button mode="contained" onPress={saveGeneral} disabled={busy || !loaded || !!curErr || bankN === null} contentStyle={tapContent}>Guardar</Button>
+          {saved && <HelperText type="info" visible>Guardado.</HelperText>}
+        </SettingsCard>
 
-        <Divider style={styles.div} />
-        <Text variant="titleMedium">Categorías de gasto</Text>
-        {cats.map((x) => (
-          <List.Item key={x.id} title={x.name} onPress={() => setDlg({ t: 'cat', cat: x })} />
-        ))}
-        <Button icon="plus" onPress={() => setDlg({ t: 'cat', cat: null })}>Añadir categoría</Button>
+        <SettingsCard icon="tag-outline" title="Categorías de gasto">
+          {cats.map((x) => {
+            const look = categoryAppearance(x);
+            return (
+              <Pressable
+                key={x.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Editar categoría ${x.name}`}
+                onPress={() => setDlg({ t: 'cat', cat: x })}
+                style={styles.catRow}
+              >
+                <CategoryBadge icon={look.icon} color={look.color} />
+                <Text variant="titleMedium" allowFontScaling style={styles.grow}>{x.name}</Text>
+              </Pressable>
+            );
+          })}
+          <Button icon="plus" onPress={() => setDlg({ t: 'cat', cat: null })} contentStyle={tapContent}>Añadir categoría</Button>
+        </SettingsCard>
 
-        <Divider style={styles.div} />
-        <Text variant="titleMedium">Facturas recurrentes</Text>
-        {bills.length === 0 && <Text variant="bodyMedium">Aún no hay facturas. Se crean desde la pestaña Mes.</Text>}
-        {bills.map((b) => (
-          <List.Item
-            key={b.id}
-            title={b.concept}
-            description={`${formatMoney(b.budget, cur)} · desde ${monthName(b.start_month)}${b.end_month ? ` hasta ${monthName(b.end_month)}` : ''}`}
-            descriptionStyle={tabularNums}
-            descriptionNumberOfLines={3}
-            right={() =>
-              b.end_month ? (
-                <Button compact disabled={busy} accessibilityLabel={`Reactivar ${b.concept}`} onPress={() => run(async () => { await q.reactivateBill(db, b.id); await load(); })}>
+        <SettingsCard icon="receipt" title="Facturas recurrentes">
+          {bills.length === 0 && <Text variant="bodyMedium" allowFontScaling>Aún no hay facturas. Se crean desde la pestaña Mes.</Text>}
+          {bills.map((b) => (
+            <Pressable
+              key={b.id}
+              accessibilityRole="button"
+              accessibilityLabel={`Editar factura ${b.concept}`}
+              onPress={() => setDlg({ t: 'bill', bill: b })}
+              style={styles.catRow}
+            >
+              <View style={styles.grow}>
+                <Text variant="titleMedium" allowFontScaling>{b.concept}</Text>
+                <Text variant="bodyMedium" allowFontScaling style={tabularNums}>
+                  {formatMoney(b.budget, cur)} · desde {monthName(b.start_month)}{b.end_month ? ` hasta ${monthName(b.end_month)}` : ''}
+                </Text>
+              </View>
+              {b.end_month ? (
+                <Button
+                  compact
+                  disabled={busy}
+                  accessibilityLabel={`Reactivar ${b.concept}`}
+                  onPress={() => run(async () => { await q.reactivateBill(db, b.id); await load(); })}
+                  contentStyle={tapContent}
+                >
                   Reactivar
                 </Button>
-              ) : null
-            }
-            onPress={() => setDlg({ t: 'bill', bill: b })}
-          />
-        ))}
+              ) : null}
+            </Pressable>
+          ))}
+        </SettingsCard>
 
-        <Divider style={styles.div} />
-        <Text variant="titleMedium">Exportar</Text>
-        <Button icon="download" disabled={busy} onPress={() => exportAs('json')}>Copia de seguridad (JSON)</Button>
-        <Button icon="table" disabled={busy} onPress={() => exportAs('csv')}>Movimientos (CSV)</Button>
-        <HelperText type="error" visible={expErr !== ''}>{expErr}</HelperText>
+        <SettingsCard icon="download" title="Exportar">
+          <Button mode="outlined" icon="download" disabled={busy} onPress={() => exportAs('json')} contentStyle={tapContent}>Copia de seguridad (JSON)</Button>
+          <Button mode="outlined" icon="table" disabled={busy} onPress={() => exportAs('csv')} contentStyle={tapContent}>Movimientos (CSV)</Button>
+          <HelperText type="error" visible={expErr !== ''}>{expErr}</HelperText>
+        </SettingsCard>
 
-        <Divider style={styles.div} />
-        <Text variant="titleMedium">Importar</Text>
-        <Button icon="file-excel" disabled={busy} accessibilityLabel="Importar Excel" onPress={pickExcel}>Importar Excel (.xlsx)</Button>
-        <Button icon="backup-restore" disabled={busy} accessibilityLabel="Restaurar copia de seguridad" onPress={pickBackup}>Restaurar copia (JSON)</Button>
-        <HelperText type="error" visible={impErr !== ''}>{impErr}</HelperText>
-        <HelperText type="info" visible={impOk !== ''}>{impOk}</HelperText>
+        <SettingsCard icon="backup-restore" title="Importar">
+          <Button mode="outlined" icon="file-excel" disabled={busy} accessibilityLabel="Importar Excel" onPress={pickExcel} contentStyle={tapContent}>Importar Excel (.xlsx)</Button>
+          <Button mode="outlined" icon="backup-restore" disabled={busy} accessibilityLabel="Restaurar copia de seguridad" onPress={pickBackup} contentStyle={tapContent}>Restaurar copia (JSON)</Button>
+          <HelperText type="error" visible={impErr !== ''}>{impErr}</HelperText>
+          <HelperText type="info" visible={impOk !== ''}>{impOk}</HelperText>
+        </SettingsCard>
       </ScrollView>
 
       <Portal>
@@ -377,7 +408,7 @@ export default function Ajustes() {
             </Dialog.Actions>
           </Dialog>
         )}
-        {dlg?.t === 'cat' && <CategoryDialog cat={dlg.cat} names={cats.map((x) => x.name)} onClose={close} />}
+        {dlg?.t === 'cat' && <CategoryDialog cat={dlg.cat} names={cats.map((x) => x.name)} count={cats.length} onClose={close} />}
         {dlg?.t === 'bill' && <BillDialog bill={dlg.bill} onClose={close} />}
       </Portal>
     </View>
@@ -386,7 +417,8 @@ export default function Ajustes() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { padding: 16, paddingBottom: 32 },
-  div: { marginVertical: 16 },
+  content: { padding: 16, paddingBottom: 32, gap: 12 },
   sec: { marginTop: 12 },
+  catRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingVertical: 6 },
+  grow: { flex: 1, minWidth: 0 },
 });

@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { categoryAppearance } from '@/src/lib/categoryStyle';
 
 // Esquema v1 (SPEC.md) + v2 (cuenta remunerada: savings_goal.interest_rate, TAE anual en %; 0 = sin remunerar).
 // v3: contribution.price = precio de compra por unidad en céntimos (NULL = sin registrar), útil en inversiones.
@@ -7,8 +8,9 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 // v6: settings.bank_initial = offset interno de la cuenta del banco, en céntimos (texto; 0 por defecto; puede ser negativo).
 // v7: investment.initial_units (participaciones del monto inicial) y contribution.units (participaciones exactas de la aportación).
 // v8: settings.theme = preferencia de tema ('system' | 'light' | 'dark'; 'system' por defecto).
-// Para v9: añadir `if (v < 9) { ... }` y subir LATEST.
-const LATEST = 8;
+// v9: category.color (hex #RRGGBB) y category.icon (nombre de icono). NULL se rellena con la semilla.
+// Para v10: añadir `if (v < 10) { ... }` y subir LATEST.
+const LATEST = 9;
 
 const V1 = `
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -101,6 +103,17 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
     }
     if (v < 8) {
       await db.runAsync("INSERT OR IGNORE INTO settings (key, value) VALUES ('theme', 'system')");
+    }
+    if (v < 9) {
+      await db.execAsync('ALTER TABLE category ADD COLUMN color TEXT');
+      await db.execAsync('ALTER TABLE category ADD COLUMN icon TEXT');
+      const cats = await db.getAllAsync<{ id: number; name: string; sort: number; color: string | null; icon: string | null }>(
+        'SELECT id, name, sort, color, icon FROM category',
+      );
+      for (const cat of cats) {
+        const look = categoryAppearance(cat);
+        await db.runAsync('UPDATE category SET color = ?, icon = ? WHERE id = ?', look.color, look.icon, cat.id);
+      }
     }
     await db.execAsync(`PRAGMA user_version = ${LATEST}`);
   });

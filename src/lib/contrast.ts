@@ -22,3 +22,8 @@ export function contrastRatio(a: string, b: string): number {
   const lo = Math.min(l1, l2);
   return (hi + 0.05) / (lo + 0.05);
 }
+
+/** Tinta (blanco o casi negro) que más contrasta sobre `color`. */
+export function inkOn(color: string, light = '#FFFFFF', dark = '#09090B'): string {
+  return contrastRatio(light, color) >= contrastRatio(dark, color) ? light : dark;
+}

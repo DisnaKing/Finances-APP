@@ -42,13 +42,14 @@ src/
 tests/                  *.test.ts + fixtures del Excel (no se suben a EAS)
 ```
 
-## Esquema SQLite (v8)
+## Esquema SQLite (v9)
 ```sql
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 -- keys: currency('€'), bank_initial('0'), theme('system'|'light'|'dark')  -- v6: offset de la cuenta; v8: preferencia de tema
 
 CREATE TABLE category (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE,
-  kind TEXT NOT NULL CHECK (kind IN ('needs','wants')), sort INTEGER NOT NULL DEFAULT 0);
+  kind TEXT NOT NULL CHECK (kind IN ('needs','wants')), sort INTEGER NOT NULL DEFAULT 0,
+  color TEXT, icon TEXT); -- v9: #RRGGBB e icono. NULL se rellena al migrar o al restaurar una copia antigua.
 -- `kind` se conserva en BD por compatibilidad pero ya no se usa (sin 50/30/20).
 -- seed: Mercado, Transporte, Salud, Hogar, Educación, Mascotas, Restaurante, Entretenimiento,
 --       Cuidado personal, Compras, Vacaciones, Otros
@@ -90,7 +91,7 @@ CREATE TABLE contribution (id INTEGER PRIMARY KEY, date TEXT NOT NULL,
 
 Inversión con unidades: si la aportación tiene `units > 0`, esas son las participaciones; si no, `unidades = amount / price`. `precio medio = coste total / unidades totales` (incluye `initial` + `initial_units` cuando hay unidades iniciales). Sirve de histórico de compras.
 
-Precio de mercado: con `ticker`, la app consulta Yahoo Finance (endpoint `chart`, sin clave) al abrir y al volver a primer plano (máx. 1 vez cada 10 min) y desde «Actualizar precios». Si cotiza en otra moneda convierte con el par `APPXXX=X`; GBp → GBP. Si falla conserva el último precio. Valor = `(unidades iniciales si initial_units > 0 + unidades de aportaciones con units o precio) × precio actual + inicial a coste solo si initial_units es NULL + aportaciones sin unidades ni precio (a coste)`. Sin ticker, valoración manual como antes. Solo se envía el ticker. Las copias JSON incluyen `initial_units` y `units`; las copias anteriores se restauran con NULL.
+Precio de mercado: con `ticker`, la app consulta Yahoo Finance (endpoint `chart`, sin clave) al abrir y al volver a primer plano (máx. 1 vez cada 10 min) y desde «Actualizar precios». Si cotiza en otra moneda convierte con el par `APPXXX=X`; GBp → GBP. Si falla conserva el último precio. Valor = `(unidades iniciales si initial_units > 0 + unidades de aportaciones con units o precio) × precio actual + inicial a coste solo si initial_units es NULL + aportaciones sin unidades ni precio (a coste)`. Sin ticker, valoración manual como antes. Solo se envía el ticker. Las copias JSON incluyen `initial_units` y `units`; las copias anteriores se restauran con NULL. Las copias anteriores a v9 no traen `color` ni `icon` de categoría: al restaurar se rellenan con la semilla (o la paleta, si el nombre es nuevo) y un valor válido de la copia se conserva. El gráfico de patrimonio a coste cuenta el inicial de una inversión desde su primera aportación; si no hay aportaciones, solo en el día de hoy.
 `PRAGMA foreign_keys = ON` al abrir. Borrar meta/activo/deuda borra sus aportaciones (hacerlo en la misma transacción, `target_id` no es FK polimórfica).
 
 ## Reglas de cálculo (`src/lib/calc.ts`), todo en céntimos

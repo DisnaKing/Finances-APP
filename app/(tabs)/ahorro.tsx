@@ -13,6 +13,7 @@ import { useKeyboardHeight } from '@/src/components/useKeyboardHeight';
 import * as q from '@/src/db/queries';
 import { accruedInterest, goalStats, yearlyInterest } from '@/src/lib/calc';
 import { centsToInput, formatMoney, formatPct, parseAmount } from '@/src/lib/money';
+import { tabularNums } from '@/src/typography';
 import { formatDate, today } from '@/src/lib/month';
 
 const parse = (t: string) => (t.trim() === '' ? 0 : parseAmount(t)); // vacío = 0
@@ -173,12 +174,12 @@ export default function Ahorro() {
             description={() => (
               <View>
                 <ProgressBar progress={s.progress} style={styles.bar} />
-                <Text variant="bodySmall">
+                <Text variant="bodySmall" style={tabularNums}>
                   {s.left > 0 ? `falta ${m(s.left)} (${formatPct(s.progress, false)})` : 'meta alcanzada'}
                   {s.monthsLeft !== null ? ` · ${s.monthsLeft} ${s.monthsLeft === 1 ? 'mes restante' : 'meses restantes'}` : ''}
                 </Text>
                 {g.interest_rate > 0 && (
-                  <Text variant="bodySmall">
+                  <Text variant="bodySmall" style={tabularNums}>
                     Remunerada {formatPct(g.interest_rate / 100, false)} · intereses recibidos {m(accrued[g.id] ?? 0)} · ≈ {m(yearlyInterest(g.interest_rate, s.total))}/año
                   </Text>
                 )}
@@ -186,8 +187,8 @@ export default function Ahorro() {
             )}
             right={() => (
               <View style={styles.end}>
-                <Text variant="bodyLarge">{m(s.total)}</Text>
-                <Text variant="bodySmall">de {m(g.target)}</Text>
+                <Text variant="bodyLarge" style={tabularNums}>{m(s.total)}</Text>
+                <Text variant="bodySmall" style={tabularNums}>de {m(g.target)}</Text>
                 <Button compact onPress={() => setDlg({ t: 'contrib', targetId: g.id, title: g.name, defaultAmount: g.min_monthly, c: null })}>Aportar</Button>
               </View>
             )}
@@ -203,7 +204,7 @@ export default function Ahorro() {
             key={r.id}
             title={r.target_name ?? 'Meta borrada'}
             description={formatDate(r.date)}
-            right={() => <Text variant="bodyLarge" style={styles.amt}>{m(r.amount)}</Text>}
+            right={() => <Text variant="bodyLarge" style={[styles.amt, tabularNums]}>{m(r.amount)}</Text>}
             onPress={() => {
               const goal = goals.find((x) => x.id === r.target_id);
               setDlg({ t: 'contrib', targetId: r.target_id, title: goal?.name ?? 'Meta borrada', defaultAmount: goal?.min_monthly ?? 0, c: r });

@@ -8,7 +8,12 @@ export function MonthSelector() {
   return (
     <View style={styles.row}>
       <IconButton icon="chevron-left" accessibilityLabel="Mes anterior" onPress={() => setMonth(addMonths(month, -1))} />
-      <Pressable onPress={() => setMonth(currentMonth())} accessibilityLabel="Ir al mes actual">
+      <Pressable
+        onPress={() => setMonth(currentMonth())}
+        accessibilityRole="button"
+        accessibilityLabel="Ir al mes actual"
+        style={styles.month}
+      >
         <Text variant="titleMedium">{monthName(month)}</Text>
       </Pressable>
       <IconButton icon="chevron-right" accessibilityLabel="Mes siguiente" onPress={() => setMonth(addMonths(month, 1))} />
@@ -18,4 +23,5 @@ export function MonthSelector() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  month: { minHeight: 48, minWidth: 48, justifyContent: 'center', paddingHorizontal: 12 },
 });

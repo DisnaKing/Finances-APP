@@ -8,6 +8,8 @@ import * as q from '@/src/db/queries';
 import { monthSummary, yearSummary, type YearRow } from '@/src/lib/calc';
 import { formatMoney } from '@/src/lib/money';
 import { monthName } from '@/src/lib/month';
+import { useThemePreference } from '@/src/components/ThemePreference';
+import { figureText, tabularNums } from '@/src/typography';
 
 const BAR_H = 120;
 const COL_W = 92; // ancho de columna de la tabla
@@ -17,6 +19,8 @@ const key = (year: number, mo: number) => `${year}-${String(mo).padStart(2, '0')
 export function AnnualView() {
   const db = useSQLiteContext();
   const c = useTheme().colors;
+  const { inter } = useThemePreference();
+  const bold = inter ? figureText : { fontWeight: '700' as const, ...tabularNums };
   const { setMonth } = useMonth();
   const [year, setYear] = useState(() => new Date().getFullYear());
   const [cur, setCur] = useState('€');
@@ -45,9 +49,9 @@ export function AnnualView() {
     router.navigate('/');
   };
   // El color va siempre explícito: `color: undefined` pisaría el del tema y el texto no cambiaría con él.
-  const cell = (i: number, bold = false, color: string = c.onSurface) => [
-    { width: COL_W, textAlign: i === 0 ? ('left' as const) : ('right' as const), color },
-    bold && styles.bold,
+  const cell = (i: number, isBold = false, color: string = c.onSurface) => [
+    { width: COL_W, textAlign: i === 0 ? ('left' as const) : ('right' as const), color, ...tabularNums },
+    isBold && bold,
   ];
   const vals = (r: Omit<YearRow, 'month'>, bold: boolean) => (
     <>
@@ -63,8 +67,13 @@ export function AnnualView() {
     <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.content}>
       <View style={styles.sel}>
         <IconButton icon="chevron-left" accessibilityLabel="Año anterior" onPress={() => setYear(year - 1)} />
-        <Pressable onPress={() => setYear(new Date().getFullYear())} accessibilityLabel={`${year}, ir al año actual`}>
-          <Text variant="titleMedium">{year}</Text>
+        <Pressable
+          onPress={() => setYear(new Date().getFullYear())}
+          accessibilityRole="button"
+          accessibilityLabel={`${year}, ir al año actual`}
+          style={styles.year}
+        >
+          <Text variant="titleMedium" style={tabularNums}>{year}</Text>
         </Pressable>
         <IconButton icon="chevron-right" accessibilityLabel="Año siguiente" onPress={() => setYear(year + 1)} />
       </View>
@@ -90,7 +99,7 @@ export function AnnualView() {
                   <View style={[styles.bar, { height: h(r.income), backgroundColor: c.primary }]} />
                   <View style={[styles.bar, { height: h(out(r)), backgroundColor: c.tertiary }]} />
                 </View>
-                <Text variant="labelSmall" style={{ color: c.onSurfaceVariant }}>{monthName(key(year, r.month)).slice(0, 3)}</Text>
+                <Text variant="labelSmall" style={{ color: c.onSurfaceVariant, textAlign: 'center' }}>{monthName(key(year, r.month)).slice(0, 3)}</Text>
               </Pressable>
             ))}
           </View>
@@ -144,14 +153,14 @@ export function AnnualView() {
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 32 },
   sel: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  year: { minHeight: 48, minWidth: 48, justifyContent: 'center', paddingHorizontal: 12 },
   legend: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 8 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   chart: { flexDirection: 'row', alignItems: 'flex-end', marginBottom: 16 },
-  col: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
+  col: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', minHeight: 48 },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 1, height: BAR_H },
   bar: { width: 8, borderTopLeftRadius: 2, borderTopRightRadius: 2 },
   table: { flexDirection: 'row' },
   numbers: { flex: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', height: 36, borderBottomWidth: StyleSheet.hairlineWidth }, // altura fija: las dos mitades de la tabla quedan alineadas
-  bold: { fontWeight: 'bold' },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth }, // minHeight: las dos mitades siguen alineadas y el texto puede crecer
 });

@@ -6,8 +6,9 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 // v5: investment.ticker (símbolo de mercado), quote_cents (último precio por unidad en la moneda de la app), quote_at (ISO).
 // v6: settings.bank_initial = offset interno de la cuenta del banco, en céntimos (texto; 0 por defecto; puede ser negativo).
 // v7: investment.initial_units (participaciones del monto inicial) y contribution.units (participaciones exactas de la aportación).
-// Para v8: añadir `if (v < 8) { ... }` y subir LATEST.
-const LATEST = 7;
+// v8: settings.theme = preferencia de tema ('system' | 'light' | 'dark'; 'system' por defecto).
+// Para v9: añadir `if (v < 9) { ... }` y subir LATEST.
+const LATEST = 8;
 
 const V1 = `
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -43,7 +44,7 @@ CREATE TABLE contribution (id INTEGER PRIMARY KEY, date TEXT NOT NULL,
   target_id INTEGER NOT NULL, amount INTEGER NOT NULL);
 `;
 
-const SETTINGS: [string, string][] = [['currency', '€'], ['bank_initial', '0']];
+const SETTINGS: [string, string][] = [['currency', '€'], ['bank_initial', '0'], ['theme', 'system']];
 
 // Orden del desplegable del Excel.
 const CATEGORIES: [string, 'needs' | 'wants'][] = [
@@ -97,6 +98,9 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
     if (v < 7) {
       await db.execAsync('ALTER TABLE investment ADD COLUMN initial_units REAL');
       await db.execAsync('ALTER TABLE contribution ADD COLUMN units REAL');
+    }
+    if (v < 8) {
+      await db.runAsync("INSERT OR IGNORE INTO settings (key, value) VALUES ('theme', 'system')");
     }
     await db.execAsync(`PRAGMA user_version = ${LATEST}`);
   });

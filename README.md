@@ -13,11 +13,11 @@ Los datos se guardan **solo en el móvil** (SQLite local). No hay servidor ni cu
 - **Inversión**: activos con lo aportado, valor actual y ganancia/pérdida. Cada aportación puede llevar las **unidades** exactas (participaciones del bróker) o el **precio de compra** por unidad (histórico y precio medio). El monto inicial puede llevar **unidades iniciales**. Con un **ticker** (p. ej. `NVDA`) el valor se calcula con el precio de mercado, que se actualiza al abrir la app.
 - **Deudas**: saldo, cuota, interés, tabla de amortización y fecha de fin.
 - **Totales** (pestaña con dos subpestañas): **Anual** = totales por mes del año con gráfico (tocar un mes lleva a él); **Total** = patrimonio total (ahorros + inversiones + cuenta del banco), acumulado de todos los años y una fila por año.
-- **Ajustes**: moneda, saldo actual de la cuenta del banco, categorías, facturas recurrentes (editar/reactivar).
+- **Ajustes**: tema (Sistema / Claro / Oscuro), moneda, saldo actual de la cuenta del banco, categorías, facturas recurrentes (editar/reactivar).
 - **Exportar**: copia de seguridad (JSON) y movimientos (CSV para Excel).
 - **Importar**: el Excel de presupuesto (`.xlsx`) o una copia JSON. Antes de reemplazar los datos muestra un resumen, avisos y las diferencias con los totales del Excel.
 
-Tema Material 3 "naturaleza" (verdes y marrones), claro u oscuro según el sistema.
+Tema Material 3 Fintech de alto contraste (claro y oscuro). En Ajustes se elige Sistema, Claro u Oscuro; la elección se guarda en el móvil. Tipografía Inter; los importes usan cifras tabulares.
 
 ## Stack
 

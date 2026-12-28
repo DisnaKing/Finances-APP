@@ -19,7 +19,7 @@ Leer junto a `PLAN.md` (qué y por qué) y `CLAUDE.md` (restricciones). Si algo 
 ## Estructura
 ```
 app/                    rutas expo-router
-  _layout.tsx           PaperProvider + SQLiteProvider + tema claro/oscuro del sistema
+  _layout.tsx           PaperProvider + SQLiteProvider + tema Sistema/Claro/Oscuro (persistido)
   (tabs)/_layout.tsx    4 pestañas: index (Inicio), mes, ahorro, inversion
   (tabs)/index.tsx      Inicio
   (tabs)/mes.tsx        Movimientos del mes
@@ -29,7 +29,9 @@ app/                    rutas expo-router
   deudas.tsx, ajustes.tsx   (desde menú de Inicio)
   (tabs)/totales.tsx   (pestaña Totales con dos subpestañas: Anual | Total)
 src/
-  theme.ts              esquemas MD3 claro/oscuro
+  theme.ts              esquemas MD3 claro/oscuro (paleta en lib/palette.ts)
+  lib/palette.ts        tokens de color Fintech y pares de contraste
+  typography.ts         Inter y cifras tabulares
   db/schema.ts          migraciones (PRAGMA user_version)
   db/queries.ts         acceso a datos (funciones async pequeñas, sin ORM)
   lib/money.ts          céntimos <-> texto, parser de expresiones
@@ -39,10 +41,10 @@ src/
 tests/                  *.test.ts + fixtures del Excel (no se suben a EAS)
 ```
 
-## Esquema SQLite (v7)
+## Esquema SQLite (v8)
 ```sql
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
--- keys: currency('€'), bank_initial('0')  -- v6: offset interno de la cuenta del banco, en céntimos (puede ser negativo)
+-- keys: currency('€'), bank_initial('0'), theme('system'|'light'|'dark')  -- v6: offset de la cuenta; v8: preferencia de tema
 
 CREATE TABLE category (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE,
   kind TEXT NOT NULL CHECK (kind IN ('needs','wants')), sort INTEGER NOT NULL DEFAULT 0);
@@ -139,4 +141,4 @@ El patrimonio se muestra aunque aún no haya movimientos mensuales.
 - Selector de mes compartido (contexto o parámetro) en Inicio y Mes; por defecto el mes actual.
 - Mes: secciones Ingresos (editar importes, añadir concepto; si el mes no tiene ingresos, copiar los conceptos del mes anterior con importe 0 o crear Sueldo/Ingresos extra/Otros), Facturas (check = pagada; al marcar sin pago crea uno con el importe mensual de la factura), Gastos (lista por fecha desc, tocar para editar, borrar con confirmación).
 - Estados vacíos con una línea y una acción. Errores de validación junto al campo.
-- Tema claro/oscuro según el sistema.
+- Tema Fintech de alto contraste, claro u oscuro. Ajustes guarda la preferencia Sistema / Claro / Oscuro en SQLite y la aplica al momento (también StatusBar). Tipografía Inter; importes con `tabular-nums`. Contraste WCAG AA en ambos modos.

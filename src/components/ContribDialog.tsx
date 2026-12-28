@@ -118,10 +118,10 @@ export function ContribDialog(p: {
           {inv && <UnitsField label="Unidades (opcional)" value={units} onChange={onUnits} error={errU} />}
           {inv && <AmountField label="Precio de compra por unidad (opcional)" value={price} onChange={onPrice} error={errP} />}
           {inv && src === 'units' && impliedPrice !== null && (
-            <HelperText type="info">≈ {formatMoney(impliedPrice)} por unidad</HelperText>
+            <HelperText type="info" style={{ fontVariant: ['tabular-nums'] }}>≈ {formatMoney(impliedPrice)} por unidad</HelperText>
           )}
           {inv && src !== 'units' && derivedUnits !== null && (
-            <HelperText type="info">≈ {formatUnits(derivedUnits)} unidades</HelperText>
+            <HelperText type="info" style={{ fontVariant: ['tabular-nums'] }}>≈ {formatUnits(derivedUnits)} unidades</HelperText>
           )}
           {inv && (
             <HelperText type="info">

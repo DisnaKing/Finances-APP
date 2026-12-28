@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseAmount, formatMoney, centsToInput, insertAt, formatPct, parseUnits, unitsToInput, formatUnits } from '../src/lib/money.ts';
+import { parseAmount, formatMoney, formatSignedMoney, centsToInput, insertAt, formatPct, parseUnits, unitsToInput, formatUnits } from '../src/lib/money.ts';
 
 test('parseAmount válidos', () => {
   const cases: [string, number][] = [
@@ -38,6 +38,13 @@ test('formatMoney', () => {
   assert.equal(formatMoney(NaN), '—');
   assert.equal(formatMoney(Infinity), '—');
   assert.equal(formatMoney(5, '$'), '0,05\u00A0$');
+});
+
+test('formatSignedMoney', () => {
+  assert.equal(formatSignedMoney(123456), '+1.234,56\u00A0€');
+  assert.equal(formatSignedMoney(-580), '-5,80\u00A0€');
+  assert.equal(formatSignedMoney(0), '0,00\u00A0€');
+  assert.equal(formatSignedMoney(NaN), '—');
 });
 
 test('centsToInput', () => {

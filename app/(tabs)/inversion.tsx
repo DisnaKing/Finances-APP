@@ -14,9 +14,10 @@ import { useKeyboardHeight } from '@/src/components/useKeyboardHeight';
 import * as q from '@/src/db/queries';
 import { onQuotesUpdated, refreshQuotes } from '@/src/db/quotesSync';
 import { avgBuyPrice, contribUnits, investmentCostOnly, investmentCurrentValue, investmentStats, investmentTotalUnits, investmentTotals } from '@/src/lib/calc';
-import { centsToInput, formatMoney, formatPct, formatUnits, parseAmount, parseUnits, unitsToInput } from '@/src/lib/money';
+import { centsToInput, formatMoney, formatPct, formatSignedMoney, formatUnits, parseAmount, parseUnits, unitsToInput } from '@/src/lib/money';
 import { formatDate, today } from '@/src/lib/month';
-import { useAppTheme } from '@/src/theme';
+import { toneColor, useAppTheme } from '@/src/theme';
+import { tabularNums } from '@/src/typography';
 
 const parse = (t: string) => (t.trim() === '' ? 0 : parseAmount(t)); // vacío = 0
 
@@ -169,7 +170,7 @@ export default function Inversion() {
     invs.map((inv) => [inv.id, avgBuyPrice(regs.filter((r) => r.target_id === inv.id), { amount: inv.initial, units: inv.initial_units })]),
   );
   const tot = investmentTotals(rows.map((x) => ({ contributed: x.s.contributed, value: x.value })));
-  const gainColor = (g: number) => (g >= 0 ? c.primary : c.error);
+  const gainColor = (g: number) => toneColor(g, c);
 
   return (
     <View style={[styles.flex, { backgroundColor: c.background }]}>
@@ -179,8 +180,8 @@ export default function Inversion() {
             <HeroStat label="Aportado" value={m(tot.contributed)} />
             <HeroStat label="Valor actual" value={m(tot.value)} end />
           </View>
-          <Text variant="titleMedium" style={[styles.gap, { color: tot.gain >= 0 ? c.heroAccent : c.heroError }]}>
-            Rendimiento {m(tot.gain)} ({formatPct(tot.gainPct)})
+          <Text variant="titleMedium" style={[styles.gap, tabularNums, { color: toneColor(tot.gain, c, true) }]}>
+            Rendimiento {formatSignedMoney(tot.gain, cur)} ({formatPct(tot.gainPct)})
           </Text>
         </HeroCard>
 
@@ -201,27 +202,27 @@ export default function Inversion() {
             title={inv.name}
             description={() => (
               <View>
-                <Text variant="bodySmall">Aportado {m(s.contributed)}</Text>
-                {investmentTotalUnits(inv) > 0 && <Text variant="bodySmall">{formatUnits(investmentTotalUnits(inv))} unidades</Text>}
-                {avg[inv.id] != null && <Text variant="bodySmall">Precio medio de compra {m(avg[inv.id]!)}</Text>}
+                <Text variant="bodySmall" style={tabularNums}>Aportado {m(s.contributed)}</Text>
+                {investmentTotalUnits(inv) > 0 && <Text variant="bodySmall" style={tabularNums}>{formatUnits(investmentTotalUnits(inv))} unidades</Text>}
+                {avg[inv.id] != null && <Text variant="bodySmall" style={tabularNums}>Precio medio de compra {m(avg[inv.id]!)}</Text>}
                 {inv.ticker ? (
                   inv.quote_cents === null ? (
                     <Text variant="bodySmall">{inv.ticker}: sin precio todavía</Text>
                   ) : (
                     <>
-                      <Text variant="bodySmall" style={{ color: gainColor(s.gain) }}>
-                        Rendimiento {m(s.gain)} ({formatPct(s.gainPct)})
+                      <Text variant="bodySmall" style={[tabularNums, { color: gainColor(s.gain) }]}>
+                        Rendimiento {formatSignedMoney(s.gain, cur)} ({formatPct(s.gainPct)})
                       </Text>
-                      <Text variant="bodySmall">{inv.ticker} a {m(inv.quote_cents)} · {formatDate(inv.quote_at!.slice(0, 10))}</Text>
-                      {investmentCostOnly(inv) > 0 && <Text variant="bodySmall">{m(investmentCostOnly(inv))} sin unidades ni precio de compra: cuentan a coste</Text>}
+                      <Text variant="bodySmall" style={tabularNums}>{inv.ticker} a {m(inv.quote_cents)} · {formatDate(inv.quote_at!.slice(0, 10))}</Text>
+                      {investmentCostOnly(inv) > 0 && <Text variant="bodySmall" style={tabularNums}>{m(investmentCostOnly(inv))} sin unidades ni precio de compra: cuentan a coste</Text>}
                     </>
                   )
                 ) : inv.value_date === null ? (
                   <Text variant="bodySmall">Sin valorar</Text>
                 ) : (
                   <>
-                    <Text variant="bodySmall" style={{ color: gainColor(s.gain) }}>
-                      Rendimiento {m(s.gain)} ({formatPct(s.gainPct)})
+                    <Text variant="bodySmall" style={[tabularNums, { color: gainColor(s.gain) }]}>
+                      Rendimiento {formatSignedMoney(s.gain, cur)} ({formatPct(s.gainPct)})
                     </Text>
                     <Text variant="bodySmall">Valor al {formatDate(inv.value_date)}</Text>
                   </>
@@ -232,7 +233,7 @@ export default function Inversion() {
                 </View>
               </View>
             )}
-            right={() => <Text variant="bodyLarge" style={styles.amt}>{m(value)}</Text>}
+            right={() => <Text variant="bodyLarge" style={[styles.amt, tabularNums]}>{m(value)}</Text>}
             onPress={() => setDlg({ t: 'inv', inv })}
           />
         ))}
@@ -248,7 +249,8 @@ export default function Inversion() {
               const u = contribUnits(r);
               return formatDate(r.date) + (r.price != null ? ` · a ${m(r.price)}` : '') + (u !== null ? ` · ${formatUnits(u)} uds` : '');
             })()}
-            right={() => <Text variant="bodyLarge" style={styles.amt}>{m(r.amount)}</Text>}
+            descriptionStyle={tabularNums}
+            right={() => <Text variant="bodyLarge" style={[styles.amt, tabularNums]}>{m(r.amount)}</Text>}
             onPress={() => {
               const inv = invs.find((x) => x.id === r.target_id);
               setDlg({ t: 'contrib', targetId: r.target_id, title: inv?.name ?? 'Inversión borrada', defaultAmount: inv?.monthly ?? 0, c: r });

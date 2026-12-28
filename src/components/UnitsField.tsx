@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { HelperText, TextInput } from 'react-native-paper';
 import { parseUnits } from '@/src/lib/money';
+import { tabularNums } from '@/src/typography';
 
 /** Campo decimal de participaciones: admite coma o punto (p. ej. 2,34812). Vacío = sin indicar. */
 export function UnitsField(p: { label: string; value: string; onChange: (v: string) => void; error?: string }) {
@@ -19,6 +20,7 @@ export function UnitsField(p: { label: string; value: string; onChange: (v: stri
         keyboardType="decimal-pad"
         autoCorrect={false}
         autoCapitalize="none"
+        style={tabularNums}
       />
       <HelperText type="error" visible={!!msg}>{msg}</HelperText>
     </View>

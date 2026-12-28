@@ -10,6 +10,7 @@ import { useGuard } from '@/src/components/useGuard';
 import * as q from '@/src/db/queries';
 import { centsToInput, formatMoney, insertAt, parseAmount } from '@/src/lib/money';
 import { monthOf, today } from '@/src/lib/month';
+import { tabularNums } from '@/src/typography';
 
 const OPS = [
   ['+', '+'],
@@ -116,10 +117,18 @@ export default function Gasto() {
           returnKeyType="done"
           onSubmitEditing={save}
           error={amount.trim() !== '' && parsed === null}
+          style={tabularNums}
         />
         <View style={styles.ops}>
           {OPS.map(([label, ch]) => (
-            <Button key={ch} mode="outlined" compact onPress={() => addOp(ch)}>
+            <Button
+              key={ch}
+              mode="outlined"
+              onPress={() => addOp(ch)}
+              accessibilityLabel={`Operación ${label}`}
+              style={styles.op}
+              contentStyle={styles.opContent}
+            >
               {label}
             </Button>
           ))}
@@ -128,7 +137,7 @@ export default function Gasto() {
           (parsed === null ? (
             <HelperText type="error">Importe no válido</HelperText>
           ) : (
-            <Text variant="titleMedium" style={styles.result}>= {formatMoney(parsed, cur)}</Text>
+            <Text variant="titleMedium" style={[styles.result, tabularNums]}>= {formatMoney(parsed, cur)}</Text>
           ))}
 
         <Text variant="labelLarge" style={styles.label}>Categoría</Text>
@@ -166,7 +175,9 @@ export default function Gasto() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: 16, paddingBottom: 32 },
-  ops: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
+  ops: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8, gap: 4 },
+  op: { minWidth: 48, minHeight: 48 },
+  opContent: { minHeight: 48 },
   result: { marginTop: 8 },
   label: { marginTop: 16 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },

@@ -54,20 +54,23 @@ Todo lo demás (totales, restante, progreso, NPER, amortización, rendimiento) e
 - **Exportar**: CSV/JSON con la hoja de compartir del sistema, que sirve de copia de seguridad.
 - Sin login ni sincronización en la nube en la v1 (se añade cuando haga falta un segundo dispositivo).
 
-## 4b. Estilo: "Medianoche"
+## 4b. Estilo: Fintech de alto contraste
 - **Base**: Material Design 3 con **react-native-paper**. Componentes compartidos mínimos en `src/components/ui.tsx` (tarjeta protagonista, barras, FAB).
-- **Tema claro y oscuro**: sigue el tema del sistema.
-- **Paleta** (un solo `theme.ts` con los dos esquemas de Paper):
+- **Tema claro y oscuro**: Ajustes ofrece Sistema / Claro / Oscuro; la preferencia se guarda en SQLite (`settings.theme`).
+- **Tipografía**: Inter (Regular, Medium, SemiBold, Bold) vía `expo-font`. Importes y porcentajes con `fontVariant: ['tabular-nums']`.
+- **Paleta** (`src/lib/palette.ts` + `src/theme.ts`):
 
 | Color | Claro | Oscuro | Uso |
 |---|---|---|---|
-| primary (menta) | `#00805F` | `#3DE0A8` | FAB, acciones, pestaña activa, barras |
-| tertiary (azul) | `#2F62B8` | `#8AB4FF` | Segunda serie del gráfico anual |
-| background / surface | `#F2F5F7` | `#0A1017` | Fondo |
-| tarjeta (elevation.level1) | `#FFFFFF` | `#131C26` | Tarjetas |
-| hero | `#0B1520` | `#162330` | Cifra protagonista ("Restante", resúmenes) |
-| heroAccent | `#3DE0A8` | `#3DE0A8` | Cifra positiva dentro de la tarjeta hero |
-| error | `#C4261D` | `#FF8A80` | Saldo negativo, pérdidas |
+| primary / positivo | `#15803D` | `#3DDC97` | FAB, acciones, cifras positivas |
+| tertiary (azul) | `#1D4ED8` | `#60A5FA` | Segunda serie del gráfico anual |
+| background | `#F8F9FA` | `#09090B` | Fondo |
+| tarjeta (surface / elevation.level1) | `#FFFFFF` | `#141418` | Tarjetas, borde `#E4E4E7` / `#27272A` |
+| texto | `#09090B` | `#FAFAFA` | Texto principal |
+| texto secundario | `#52525B` | `#A1A1AA` | Etiquetas |
+| hero | `#09090B` | `#141418` | Cifra protagonista ("Restante", resúmenes) |
+| heroAccent | `#3DDC97` | `#3DDC97` | Cifra positiva dentro de la tarjeta hero |
+| error / negativo | `#C2413A` | `#FF8A7A` | Saldo negativo, pérdidas (siempre con signo − o +) |
 
 - **Navegación inferior** (5 pestañas): Inicio · Mes · Ahorro · Inversión · Totales (subpestañas Anual | Total). Deudas y Ajustes se abren desde el menú de Inicio.
 - **FAB "+"** fijo en todas las pestañas para añadir un gasto.

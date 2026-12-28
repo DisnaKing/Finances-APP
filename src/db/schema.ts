@@ -9,8 +9,9 @@ import { categoryAppearance } from '@/src/lib/categoryStyle';
 // v7: investment.initial_units (participaciones del monto inicial) y contribution.units (participaciones exactas de la aportación).
 // v8: settings.theme = preferencia de tema ('system' | 'light' | 'dark'; 'system' por defecto).
 // v9: category.color (hex #RRGGBB) y category.icon (nombre de icono). NULL se rellena con la semilla.
-// Para v10: añadir `if (v < 10) { ... }` y subir LATEST.
-const LATEST = 9;
+// v10: settings.palette = paleta de color ('cobalto' | 'indigo' | 'ambar' | 'bosque'; 'cobalto' por defecto).
+// Para v11: añadir `if (v < 11) { ... }` y subir LATEST.
+const LATEST = 10;
 
 const V1 = `
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -46,7 +47,7 @@ CREATE TABLE contribution (id INTEGER PRIMARY KEY, date TEXT NOT NULL,
   target_id INTEGER NOT NULL, amount INTEGER NOT NULL);
 `;
 
-const SETTINGS: [string, string][] = [['currency', '€'], ['bank_initial', '0'], ['theme', 'system']];
+const SETTINGS: [string, string][] = [['currency', '€'], ['bank_initial', '0'], ['theme', 'system'], ['palette', 'cobalto']];
 
 // Orden del desplegable del Excel.
 const CATEGORIES: [string, 'needs' | 'wants'][] = [
@@ -114,6 +115,9 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
         const look = categoryAppearance(cat);
         await db.runAsync('UPDATE category SET color = ?, icon = ? WHERE id = ?', look.color, look.icon, cat.id);
       }
+    }
+    if (v < 10) {
+      await db.runAsync("INSERT OR IGNORE INTO settings (key, value) VALUES ('palette', 'cobalto')");
     }
     await db.execAsync(`PRAGMA user_version = ${LATEST}`);
   });

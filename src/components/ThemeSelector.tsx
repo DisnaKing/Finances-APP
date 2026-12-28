@@ -46,7 +46,7 @@ export function ThemeSelector() {
               >
                 ✓
               </Text>
-              <Text variant="labelLarge" style={{ color: selected ? colors.onPrimaryContainer : colors.onSurface }}>
+              <Text variant="labelLarge" allowFontScaling style={{ color: selected ? colors.onPrimaryContainer : colors.onSurface }}>
                 {o.label}
               </Text>
             </View>

@@ -1,6 +1,6 @@
 import { MD3DarkTheme, MD3LightTheme, adaptNavigationTheme, configureFonts, useTheme, type MD3Theme } from 'react-native-paper';
 import { DarkTheme as NavDark, DefaultTheme as NavLight } from 'expo-router';
-import { darkPalette, lightPalette, type Palette } from '@/src/lib/palette';
+import { DEFAULT_PALETTE, paletteOf, type Palette, type PaletteId } from '@/src/lib/palette';
 import { font } from '@/src/typography';
 
 type NavTheme = Parameters<typeof adaptNavigationTheme>[0]['reactNavigationLight'] & {};
@@ -17,6 +17,7 @@ export type AppTheme = MD3Theme & {
     heroError: string;
     positive: string;
     negative: string;
+    track: string;
   };
 };
 
@@ -77,6 +78,7 @@ function colorsFrom(p: Palette, base: MD3Theme): AppTheme['colors'] {
     heroError: p.heroError,
     positive: p.positive,
     negative: p.negative,
+    track: p.track,
   };
 }
 
@@ -98,18 +100,6 @@ function build(base: MD3Theme, palette: Palette, inter: boolean): AppTheme {
   };
 }
 
-export const lightTheme: AppTheme = build(MD3LightTheme, lightPalette, true);
-export const darkTheme: AppTheme = build(MD3DarkTheme, darkPalette, true);
-export const lightThemeSystem: AppTheme = build(MD3LightTheme, lightPalette, false);
-export const darkThemeSystem: AppTheme = build(MD3DarkTheme, darkPalette, false);
-
-const adapted = adaptNavigationTheme({
-  reactNavigationLight: NavLight as unknown as NavTheme,
-  reactNavigationDark: NavDark as unknown as NavTheme,
-  materialLight: lightTheme,
-  materialDark: darkTheme,
-});
-
 const navFonts = (inter: boolean, fallback: typeof NavLight.fonts) =>
   inter
     ? {
@@ -120,12 +110,43 @@ const navFonts = (inter: boolean, fallback: typeof NavLight.fonts) =>
       }
     : fallback;
 
-const nav = (t: typeof adapted.LightTheme, { colors }: AppTheme) => ({
+const nav = (t: typeof NavLight, { colors }: AppTheme, inter: boolean, dark: boolean) => ({
   ...t,
+  fonts: navFonts(inter, dark ? NavDark.fonts : NavLight.fonts),
   colors: { ...t.colors, card: colors.background, border: colors.outlineVariant },
 });
 
-export const navLightTheme = { ...nav(adapted.LightTheme, lightTheme), fonts: navFonts(true, NavLight.fonts) };
-export const navDarkTheme = { ...nav(adapted.DarkTheme, darkTheme), fonts: navFonts(true, NavDark.fonts) };
-export const navLightThemeSystem = { ...nav(adapted.LightTheme, lightThemeSystem), fonts: navFonts(false, NavLight.fonts) };
-export const navDarkThemeSystem = { ...nav(adapted.DarkTheme, darkThemeSystem), fonts: navFonts(false, NavDark.fonts) };
+type Resolved = { paper: AppTheme; nav: ReturnType<typeof nav> };
+
+const cache = new Map<string, Resolved>();
+
+/** Tema Paper + navegación para una paleta, modo y tipografía. */
+export function resolveThemes(palette: PaletteId, dark: boolean, inter: boolean): Resolved {
+  const key = `${palette}:${dark ? 'd' : 'l'}:${inter ? 'i' : 's'}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const light = build(MD3LightTheme, paletteOf(palette, false), inter);
+  const darkTheme = build(MD3DarkTheme, paletteOf(palette, true), inter);
+  const adapted = adaptNavigationTheme({
+    reactNavigationLight: NavLight as unknown as NavTheme,
+    reactNavigationDark: NavDark as unknown as NavTheme,
+    materialLight: light,
+    materialDark: darkTheme,
+  });
+  const paper = dark ? darkTheme : light;
+  const navTheme = dark
+    ? nav(adapted.DarkTheme as typeof NavLight, paper, inter, true)
+    : nav(adapted.LightTheme as typeof NavLight, paper, inter, false);
+  const resolved = { paper, nav: navTheme };
+  cache.set(key, resolved);
+  return resolved;
+}
+
+export const lightTheme: AppTheme = resolveThemes(DEFAULT_PALETTE, false, true).paper;
+export const darkTheme: AppTheme = resolveThemes(DEFAULT_PALETTE, true, true).paper;
+export const lightThemeSystem: AppTheme = resolveThemes(DEFAULT_PALETTE, false, false).paper;
+export const darkThemeSystem: AppTheme = resolveThemes(DEFAULT_PALETTE, true, false).paper;
+export const navLightTheme = resolveThemes(DEFAULT_PALETTE, false, true).nav;
+export const navDarkTheme = resolveThemes(DEFAULT_PALETTE, true, true).nav;
+export const navLightThemeSystem = resolveThemes(DEFAULT_PALETTE, false, false).nav;
+export const navDarkThemeSystem = resolveThemes(DEFAULT_PALETTE, true, false).nav;

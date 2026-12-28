@@ -9,11 +9,13 @@ Los datos se guardan **solo en el móvil** (SQLite local). No hay servidor ni cu
 - **Inicio**: resumen del mes (ingresos, gastado, ahorrado + invertido, restante) y desglose del mes. Sin presupuestos.
 - **Mes**: ingresos, facturas (con ✓ de pagada) y gastos del mes. Las facturas se repiten cada mes hasta darlas de baja.
 - **Gasto**: alta rápida con calculadora (`+ − × ÷`), categoría y fecha.
-- **Ahorro**: metas con objetivo, aportación mínima mensual, progreso y meses restantes.
-- **Inversión**: activos con lo aportado, valor actual y ganancia/pérdida. Cada aportación puede llevar las **unidades** exactas (participaciones del bróker) o el **precio de compra** por unidad (histórico y precio medio). El monto inicial puede llevar **unidades iniciales**. Con un **ticker** (p. ej. `NVDA`) el valor se calcula con el precio de mercado, que se actualiza al abrir la app.
+- **Patrimonio** (subpestañas **Ahorro** | **Inversión**):
+  - **Ahorro**: metas con objetivo, aportación mínima mensual, progreso y meses restantes.
+  - **Inversión**: activos con lo aportado, valor actual y ganancia/pérdida. Cada aportación puede llevar las **unidades** exactas (participaciones del bróker) o el **precio de compra** por unidad (histórico y precio medio). El monto inicial puede llevar **unidades iniciales**. Con un **ticker** (p. ej. `NVDA`) el valor se calcula con el precio de mercado, que se actualiza al abrir la app.
 - **Deudas**: saldo, cuota, interés, tabla de amortización y fecha de fin.
 - **Totales** (pestaña con dos subpestañas): **Anual** = totales por mes del año con gráfico (tocar un mes lleva a él); **Total** = patrimonio total (ahorros + inversiones + cuenta del banco), acumulado de todos los años y una fila por año.
-- **Ajustes**: tema (Sistema / Claro / Oscuro), moneda, saldo actual de la cuenta del banco, categorías, facturas recurrentes (editar/reactivar).
+- **Ajustes** (engranaje del encabezado): tema (Sistema / Claro / Oscuro), moneda, saldo actual de la cuenta del banco, categorías, facturas recurrentes (editar/reactivar).
+- El botón **+** depende de la pestaña: gasto en Inicio y Mes; aportar o crear en Patrimonio y Deudas. En Totales no aparece.
 - **Exportar**: copia de seguridad (JSON) y movimientos (CSV para Excel).
 - **Importar**: el Excel de presupuesto (`.xlsx`) o una copia JSON. Antes de reemplazar los datos muestra un resumen, avisos y las diferencias con los totales del Excel.
 
@@ -26,7 +28,7 @@ Expo SDK 58 · expo-router · TypeScript estricto · react-native-paper (MD3) ·
 Importes en céntimos enteros; todos los cálculos son funciones puras en `src/lib/calc.ts`.
 
 ```
-app/            pantallas (expo-router): (tabs)/ Inicio, Mes, Ahorro, Inversión, Totales + gasto, deudas, ajustes
+app/            pantallas (expo-router): (tabs)/ Inicio, Mes, Patrimonio, Deudas, Totales + gasto, ajustes
 src/db/         esquema SQLite y consultas
 src/lib/        cálculos, dinero, meses, exportación, importación del Excel
 src/components/ componentes compartidos

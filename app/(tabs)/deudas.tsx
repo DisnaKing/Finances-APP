@@ -6,8 +6,11 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { AmountField } from '@/src/components/AmountField';
 import { ConfirmDialog } from '@/src/components/ConfirmDialog';
 import { ContribDialog } from '@/src/components/ContribDialog';
+import { ContextualFab } from '@/src/components/ContextualFab';
+import { PickTargetDialog } from '@/src/components/PickTargetDialog';
 import { HeroCard, HeroStat } from '@/src/components/ui';
 import { DateField, validDate } from '@/src/components/DateField';
+import { fabIntent, pickOrSingle } from '@/src/lib/nav';
 import { useGuard } from '@/src/components/useGuard';
 import { useKeyboardHeight } from '@/src/components/useKeyboardHeight';
 import * as q from '@/src/db/queries';
@@ -29,6 +32,7 @@ type Dlg =
   | { t: 'debt'; debt: q.Debt | null }
   | { t: 'contrib'; targetId: number; title: string; defaultAmount: number; c: q.Contribution | null }
   | { t: 'amort'; debt: q.Debt }
+  | { t: 'pick' }
   | null;
 
 function DebtDialog(p: {
@@ -177,6 +181,27 @@ export default function Deudas() {
     : sum.freeMonth === null ? 'Nunca con el pago mínimo actual'
     : `Libre de deudas en ${monthName(sum.freeMonth)}`;
 
+  const openDebts = debts.filter((d) => (stats.get(d.id)?.s.currentBalance ?? 0) > 0);
+  const intent = fabIntent(debts.length, openDebts.length);
+  const openPay = (d: q.Debt) => {
+    const bal = stats.get(d.id)?.s.currentBalance ?? 0;
+    setDlg({ t: 'contrib', targetId: d.id, title: d.name, defaultAmount: Math.min(d.min_payment, bal), c: null });
+  };
+  const startPay = () => {
+    const pick = pickOrSingle(openDebts);
+    if (pick.mode === 'single') openPay(pick.item);
+    else if (pick.mode === 'pick') setDlg({ t: 'pick' });
+  };
+  const fabActions =
+    intent.kind === 'create'
+      ? [{ id: 'debt', label: 'Nueva deuda', icon: 'plus', accessibilityLabel: 'Nueva deuda', onPress: () => setDlg({ t: 'debt', debt: null }) }]
+      : [
+          ...(intent.canContribute
+            ? [{ id: 'pay', label: 'Registrar pago', icon: 'cash-plus', accessibilityLabel: 'Registrar un pago de deuda', onPress: startPay }]
+            : []),
+          { id: 'debt', label: 'Nueva deuda', icon: 'plus', accessibilityLabel: 'Nueva deuda', onPress: () => setDlg({ t: 'debt' as const, debt: null }) },
+        ];
+
   return (
     <View style={[styles.flex, { backgroundColor: c.background }]}>
       <ScrollView contentContainerStyle={styles.content}>
@@ -250,14 +275,27 @@ export default function Deudas() {
           <ContribDialog kind="debt" targetId={dlg.targetId} title={dlg.title} c={dlg.c} defaultAmount={dlg.defaultAmount} minDate={debts.find((x) => x.id === dlg.targetId)?.start_date} onClose={close} />
         )}
         {dlg?.t === 'amort' && <AmortDialog debt={dlg.debt} paid={paid[dlg.debt.id] ?? {}} cur={cur} onClose={() => close(false)} />}
+        {dlg?.t === 'pick' && (
+          <PickTargetDialog
+            title="¿Qué deuda pagas?"
+            items={openDebts.map((d) => ({ id: d.id, name: d.name }))}
+            onPick={(id) => {
+              const d = debts.find((x) => x.id === id);
+              if (d) openPay(d);
+              else setDlg(null);
+            }}
+            onClose={() => setDlg(null)}
+          />
+        )}
       </Portal>
+      <ContextualFab accessibilityLabel="Añadir en deudas" actions={fabActions} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { padding: 16, paddingBottom: 32 },
+  content: { padding: 16, paddingBottom: 96 },
   title: { marginTop: 24 },
   between: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   end: { alignItems: 'flex-end' },

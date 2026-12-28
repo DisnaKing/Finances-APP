@@ -22,8 +22,9 @@ export default function RootLayout() {
           <Stack>
             <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Inicio' }} />
             <Stack.Screen name="gasto" options={{ presentation: 'modal', title: 'Gasto' }} />
-            <Stack.Screen name="deudas" options={{ title: 'Deudas' }} />
             <Stack.Screen name="ajustes" options={{ title: 'Ajustes' }} />
+            <Stack.Screen name="ahorro" options={{ headerShown: false, title: 'Ahorro' }} />
+            <Stack.Screen name="inversion" options={{ headerShown: false, title: 'Inversión' }} />
           </Stack>
         </MonthProvider>
       </ThemePreferenceProvider>

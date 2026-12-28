@@ -54,23 +54,27 @@ Todo lo demás (totales, restante, progreso, NPER, amortización, rendimiento) e
 - **Exportar**: CSV/JSON con la hoja de compartir del sistema, que sirve de copia de seguridad.
 - Sin login ni sincronización en la nube en la v1 (se añade cuando haga falta un segundo dispositivo).
 
-## 4b. Estilo: Fintech de alto contraste
+## 4b. Estilo: paletas de alto contraste
 - **Base**: Material Design 3 con **react-native-paper**. Componentes compartidos mínimos en `src/components/ui.tsx` (tarjeta protagonista, barras, FAB).
 - **Tema claro y oscuro**: Ajustes ofrece Sistema / Claro / Oscuro; la preferencia se guarda en SQLite (`settings.theme`).
+- **Paleta de color**: Ajustes ofrece 4 paletas combinables con el modo. Por defecto **Azul Cobalto y Grafito**. Se guarda en SQLite (`settings.palette`).
 - **Tipografía**: Inter (Regular, Medium, SemiBold, Bold) vía `expo-font`. Importes y porcentajes con `fontVariant: ['tabular-nums']`.
-- **Paleta** (`src/lib/palette.ts` + `src/theme.ts`):
+- **Paleta por defecto** (`src/lib/palette.ts` + `src/theme.ts`):
 
 | Color | Claro | Oscuro | Uso |
 |---|---|---|---|
-| primary / positivo | `#15803D` | `#3DDC97` | FAB, acciones, cifras positivas |
-| tertiary (azul) | `#1D4ED8` | `#60A5FA` | Segunda serie del gráfico anual |
-| background | `#F8F9FA` | `#09090B` | Fondo |
-| tarjeta (surface / elevation.level1) | `#FFFFFF` | `#141418` | Tarjetas, borde `#E4E4E7` / `#27272A` |
-| texto | `#09090B` | `#FAFAFA` | Texto principal |
-| texto secundario | `#52525B` | `#A1A1AA` | Etiquetas |
-| hero | `#09090B` | `#141418` | Cifra protagonista ("Restante", resúmenes) |
-| heroAccent | `#3DDC97` | `#3DDC97` | Cifra positiva dentro de la tarjeta hero |
-| error / negativo | `#C2413A` | `#FF8A7A` | Saldo negativo, pérdidas (siempre con signo − o +) |
+| accent / primary | `#1D4ED8` | `#3B82F6` | FAB, pestaña activa, controles |
+| pos / positivo | `#12823B` | `#22C55E` | Cifras positivas, ahorro e inversión |
+| neg / negativo | `#DA2626` | `#EF4444` | Gastos y cifras negativas (siempre con signo − o +) |
+| background | `#F5F7FA` | `#0E1117` | Fondo |
+| tarjeta (surface / elevation.level1) | `#FFFFFF` | `#161B22` | Tarjetas, borde `#E2E8F0` / `#262E3D` |
+| texto | `#0F172A` | `#F8FAFC` | Texto principal |
+| texto secundario | `#627288` | `#94A3B8` | Etiquetas |
+| track | `#E2E8F0` | `#232B38` | Pista de las barras de progreso |
+| hero | `#161B22` | `#161B22` | Cifra protagonista ("Restante", resúmenes) |
+| heroAccent | `#22C55E` | `#22C55E` | Cifra positiva dentro de la tarjeta hero |
+
+Las otras paletas (Índigo y Violeta, Ámbar / Dorado y Carbón, Verde Bosque y Arena) siguen el mismo esquema de tokens. Si un hex de referencia no llega a WCAG AA, se ajusta el tono lo mínimo.
 
 - **Navegación inferior** (5 pestañas): Inicio · Mes · Patrimonio (subpestañas Ahorro | Inversión) · Deudas · Totales (subpestañas Anual | Total). Ajustes se abre con el engranaje del encabezado.
 - **FAB "+"** contextual: gasto en Inicio y Mes; aportar o crear meta/activo en Patrimonio; pagar o crear deuda en Deudas; oculto en Totales.

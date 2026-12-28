@@ -167,7 +167,7 @@ function DebtDetail(p: {
         <ScrollView contentContainerStyle={styles.detailBody}>
           <Text variant="headlineSmall" allowFontScaling style={tabularNums}>{m(p.balance)}</Text>
           <Text variant="bodyLarge" allowFontScaling>{status}</Text>
-          <Bar progress={p.paidPct} height={8} color={c.primary} track={c.outlineVariant} />
+          <Bar progress={p.paidPct} height={8} color={c.primary} track={c.track} />
           <Text variant="bodyLarge" allowFontScaling style={tabularNums}>
             {formatPct(p.paidPct, false)} pagado · mínimo {m(p.debt.min_payment)} · {formatPct(p.debt.annual_rate / 100, false)} anual
           </Text>

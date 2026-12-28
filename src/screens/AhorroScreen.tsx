@@ -140,7 +140,7 @@ function GoalDetail(p: {
         <ScrollView contentContainerStyle={styles.detailBody}>
           <Text variant="headlineSmall" allowFontScaling style={tabularNums}>{m(p.total)}</Text>
           <Text variant="bodyMedium" allowFontScaling style={{ color: c.onSurfaceVariant }}>de {m(p.goal.target)}</Text>
-          <Bar progress={p.progress} height={8} color={c.primary} track={c.outlineVariant} />
+          <Bar progress={p.progress} height={8} color={c.primary} track={c.track} />
           <Text variant="bodyLarge" allowFontScaling style={tabularNums}>
             {p.left > 0 ? `Falta ${m(p.left)} (${formatPct(p.progress, false)})` : 'Meta alcanzada'}
             {p.monthsLeft !== null ? ` · ${p.monthsLeft} ${p.monthsLeft === 1 ? 'mes restante' : 'meses restantes'}` : ''}

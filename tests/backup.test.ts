@@ -27,6 +27,16 @@ test('schema v8: preferencia de tema en settings', () => {
   assert.match(queries, /INSERT OR IGNORE INTO settings \(key, value\) VALUES \('theme', 'system'\)/);
 });
 
+test('schema v10: paleta de color en settings y copias antiguas', () => {
+  const schema = readFileSync(new URL('../src/db/schema.ts', import.meta.url), 'utf8');
+  const queries = readFileSync(new URL('../src/db/queries.ts', import.meta.url), 'utf8');
+  assert.match(schema, /LATEST = 10/);
+  assert.match(schema, /if \(v < 10\)/);
+  assert.match(schema, /INSERT OR IGNORE INTO settings \(key, value\) VALUES \('palette', 'cobalto'\)/);
+  assert.match(queries, /INSERT OR IGNORE INTO settings \(key, value\) VALUES \('palette', 'cobalto'\)/);
+  assert.match(queries, /parsePalette\(stored\?\.value\)/);
+});
+
 test('restaurar una copia rellena color e icono de categoría', () => {
   const queries = readFileSync(new URL('../src/db/queries.ts', import.meta.url), 'utf8');
   assert.match(queries, /withCategoryDefaults/);

@@ -28,6 +28,7 @@ export function ThemeSelector() {
             accessibilityRole="radio"
             accessibilityLabel={o.a11y}
             accessibilityState={{ selected, checked: selected }}
+            aria-checked={selected}
             onPress={() => setPreference(o.value)}
             style={[
               styles.opt,
@@ -46,7 +47,7 @@ export function ThemeSelector() {
               >
                 ✓
               </Text>
-              <Text variant="labelLarge" style={{ color: selected ? colors.onPrimaryContainer : colors.onSurface }}>
+              <Text variant="labelLarge" allowFontScaling style={{ color: selected ? colors.onPrimaryContainer : colors.onSurface }}>
                 {o.label}
               </Text>
             </View>

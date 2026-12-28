@@ -14,12 +14,12 @@ Los datos se guardan **solo en el móvil** (SQLite local). No hay servidor ni cu
   - **Inversión**: activos con lo aportado, valor actual y ganancia/pérdida. Cada aportación puede llevar las **unidades** exactas (participaciones del bróker) o el **precio de compra** por unidad (histórico y precio medio). El monto inicial puede llevar **unidades iniciales**. Con un **ticker** (p. ej. `NVDA`) el valor se calcula con el precio de mercado, que se actualiza al abrir la app.
 - **Deudas**: saldo, cuota, interés, tabla de amortización y fecha de fin.
 - **Totales** (pestaña con dos subpestañas): **Anual** = gráfico ancho por mes (al tocar, resumen y acceso al mes) y una tarjeta por mes; **Total** = patrimonio total (ahorros + inversiones + cuenta del banco), gráfico por año y una tarjeta por año. El gráfico de patrimonio es a coste, sin cotizaciones antiguas.
-- **Ajustes** (engranaje del encabezado): tarjetas por sección. Tema (Sistema / Claro / Oscuro), moneda, saldo del banco, categorías (color e icono), facturas recurrentes (editar/reactivar).
+- **Ajustes** (engranaje del encabezado): tarjetas por sección. Tema (Sistema / Claro / Oscuro), paleta de color, moneda, saldo del banco, categorías (color e icono), facturas recurrentes (editar/reactivar).
 - El botón **+** depende de la pestaña: gasto en Inicio y Mes; aportar o crear en Patrimonio y Deudas. En Totales no aparece.
 - **Exportar**: copia de seguridad (JSON) y movimientos (CSV para Excel).
 - **Importar**: el Excel de presupuesto (`.xlsx`) o una copia JSON. Antes de reemplazar los datos muestra un resumen, avisos y las diferencias con los totales del Excel.
 
-Tema Material 3 Fintech de alto contraste (claro y oscuro). En Ajustes se elige Sistema, Claro u Oscuro; la elección se guarda en el móvil. Tipografía Inter; los importes usan cifras tabulares.
+Tema Material 3 de alto contraste (claro y oscuro) con 4 paletas: Azul Cobalto y Grafito (por defecto), Índigo y Violeta, Ámbar / Dorado y Carbón, Verde Bosque y Arena. En Ajustes se elige Sistema, Claro u Oscuro y la paleta; ambas elecciones se guardan en el móvil. Tipografía Inter; los importes usan cifras tabulares.
 
 ## Stack
 

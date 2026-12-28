@@ -19,6 +19,7 @@ import {
 import { categoryAppearance, withCategoryDefaults } from '@/src/lib/categoryStyle';
 import { norm, validateBackup, type ImportPlan } from '@/src/lib/importXlsx';
 import { addMonths, currentMonth, monthOf, monthRange, today } from '@/src/lib/month';
+import { parsePalette, type PaletteId } from '@/src/lib/palette';
 import { parseThemePreference, type ThemePreference } from '@/src/lib/themePref';
 
 // Solo runAsync/getAllAsync/withTransactionAsync: withExclusiveTransactionAsync usa otra conexión
@@ -62,10 +63,15 @@ export type Expense = {
 
 // --- Ajustes y categorías ---
 
-export async function getSettings(db: SQLiteDatabase): Promise<{ currency: string; bankInitial: number; theme: ThemePreference }> {
+export async function getSettings(db: SQLiteDatabase): Promise<{ currency: string; bankInitial: number; theme: ThemePreference; palette: PaletteId }> {
   const rows = await db.getAllAsync<{ key: string; value: string }>('SELECT key, value FROM settings');
   const s = Object.fromEntries(rows.map((r) => [r.key, r.value]));
-  return { currency: s.currency ?? '€', bankInitial: parseBankInitial(s.bank_initial), theme: parseThemePreference(s.theme) };
+  return {
+    currency: s.currency ?? '€',
+    bankInitial: parseBankInitial(s.bank_initial),
+    theme: parseThemePreference(s.theme),
+    palette: parsePalette(s.palette),
+  };
 }
 
 export const listCategories = (db: SQLiteDatabase) =>
@@ -519,6 +525,9 @@ export const setCurrency = (db: SQLiteDatabase, currency: string) => write(() =>
 /** Preferencia de tema: sistema, claro u oscuro. */
 export const setTheme = (db: SQLiteDatabase, theme: ThemePreference) => write(() => setSetting(db, 'theme', theme));
 
+/** Paleta de color. Un valor desconocido se guarda como Azul Cobalto y Grafito. */
+export const setPalette = (db: SQLiteDatabase, palette: PaletteId) => write(() => setSetting(db, 'palette', parsePalette(palette)));
+
 /** Offset interno de la cuenta del banco, en céntimos enteros (puede ser negativo). */
 export const setBankInitial = (db: SQLiteDatabase, cents: number) =>
   write(() => setSetting(db, 'bank_initial', String(Math.trunc(cents))));
@@ -646,6 +655,11 @@ export const restoreBackup = (db: SQLiteDatabase, json: unknown) =>
     await db.runAsync("INSERT OR IGNORE INTO settings (key, value) VALUES ('currency', '€')");
     // Copias anteriores a v8 no traen la preferencia de tema: se sigue el sistema.
     await db.runAsync("INSERT OR IGNORE INTO settings (key, value) VALUES ('theme', 'system')");
+    // Copias anteriores a v10 no traen paleta: Azul Cobalto y Grafito. Un valor desconocido se sustituye.
+    await db.runAsync("INSERT OR IGNORE INTO settings (key, value) VALUES ('palette', 'cobalto')");
+    const stored = await db.getFirstAsync<{ value: string }>("SELECT value FROM settings WHERE key = 'palette'");
+    const palette = parsePalette(stored?.value);
+    if (stored?.value !== palette) await db.runAsync("UPDATE settings SET value = ? WHERE key = 'palette'", palette);
   });
 
 /** Movimientos para el CSV: [fecha, tipo, concepto, categoría/destino, importe en céntimos]. */

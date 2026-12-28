@@ -28,6 +28,7 @@ export function ThemeSelector() {
             accessibilityRole="radio"
             accessibilityLabel={o.a11y}
             accessibilityState={{ selected, checked: selected }}
+            aria-checked={selected}
             onPress={() => setPreference(o.value)}
             style={[
               styles.opt,

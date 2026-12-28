@@ -23,6 +23,7 @@ export function PaletteSelector() {
             accessibilityRole="radio"
             accessibilityLabel={meta.a11y}
             accessibilityState={{ selected, checked: selected }}
+            aria-checked={selected}
             onPress={() => setPalette(id)}
             style={[
               styles.opt,

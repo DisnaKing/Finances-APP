@@ -5,11 +5,12 @@ import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { MonthSelector } from '@/src/components/MonthSelector';
 import { useMonth } from '@/src/components/MonthContext';
-import { AddExpenseFab, Bar, FitText, HeroCard } from '@/src/components/ui';
+import { AddExpenseFab, Bar, FitText, HeroCard, useFigureStyle } from '@/src/components/ui';
 import { ensureIncomes, getSettings, monthInput } from '@/src/db/queries';
 import { monthSummary } from '@/src/lib/calc';
-import { formatMoney, formatPct } from '@/src/lib/money';
-import { useAppTheme } from '@/src/theme';
+import { formatMoney, formatPct, formatSignedMoney } from '@/src/lib/money';
+import { toneColor, useAppTheme } from '@/src/theme';
+import { tabularNums } from '@/src/typography';
 
 type Summary = ReturnType<typeof monthSummary>;
 
@@ -25,6 +26,7 @@ export default function Inicio() {
   const db = useSQLiteContext();
   const { month } = useMonth();
   const theme = useAppTheme();
+  const figure = useFigureStyle();
   const [s, setS] = useState<Summary | null>(null);
   const [cur, setCur] = useState('€');
 
@@ -62,12 +64,12 @@ export default function Inicio() {
           <>
             <HeroCard style={styles.hero}>
               <Text variant="labelLarge" style={{ color: c.onHeroMuted }}>Restante</Text>
-              <FitText size={34} style={[styles.figure, { color: s.remaining < 0 ? c.heroError : c.heroAccent }]}>
-                {m(s.remaining)}
+              <FitText size={34} style={[figure, { color: toneColor(s.remaining, c, true) }]}>
+                {formatSignedMoney(s.remaining, cur)}
               </FitText>
               <Bar progress={ratio(s.remaining)} height={6} color={c.heroAccent} track={c.heroTrack} />
               {s.income > 0 && (
-                <Text variant="bodySmall" style={{ color: c.onHeroMuted }}>
+                <Text variant="bodySmall" style={[tabularNums, { color: c.onHeroMuted }]}>
                   Queda el {formatPct(ratio(s.remaining), false)} de los ingresos
                 </Text>
               )}
@@ -79,9 +81,9 @@ export default function Inicio() {
                 { label: 'Gastado', value: s.spent },
                 { label: 'Ahorro + inv.', value: s.saved + s.invested },
               ].map((t) => (
-                <View key={t.label} style={[styles.tile, { backgroundColor: c.elevation.level1 }]}>
-                  <Text variant="labelMedium" numberOfLines={1} style={{ color: c.onSurfaceVariant }}>{t.label}</Text>
-                  <FitText size={17} style={styles.figure}>{m(t.value)}</FitText>
+                <View key={t.label} style={[styles.tile, { backgroundColor: c.elevation.level1, borderColor: c.outlineVariant }]}>
+                  <Text variant="labelMedium" style={{ color: c.onSurfaceVariant }}>{t.label}</Text>
+                  <FitText size={17} style={figure}>{m(t.value)}</FitText>
                 </View>
               ))}
             </View>
@@ -91,7 +93,7 @@ export default function Inicio() {
               <View key={key} style={styles.row}>
                 <View style={styles.between}>
                   <Text variant="bodyLarge" style={styles.flex}>{label}</Text>
-                  <Text variant="bodyLarge">{m(s[key])}</Text>
+                  <Text variant="bodyLarge" style={tabularNums}>{m(s[key])}</Text>
                 </View>
                 <Bar progress={ratio(s[key])} height={3} color={c.primary} track={c.outlineVariant} />
               </View>
@@ -108,9 +110,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: 16, paddingBottom: 96 },
   hero: { marginTop: 8, gap: 8 },
-  figure: { fontWeight: '700' },
   tiles: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  tile: { flex: 1, minWidth: 0, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 10, gap: 4 },
+  tile: { flex: 1, minWidth: 0, borderRadius: 10, borderWidth: 1, paddingHorizontal: 8, paddingVertical: 10, gap: 4 },
   title: { marginTop: 24, marginBottom: 8 },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   row: { paddingVertical: 6, gap: 6 },

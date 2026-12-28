@@ -4,7 +4,7 @@ import { Button, Card, Dialog, HelperText, Portal, Text } from 'react-native-pap
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { AmountField } from '@/src/components/AmountField';
-import { FitText, HeroCard, HeroStat } from '@/src/components/ui';
+import { FitText, HeroCard, HeroStat, useFigureStyle } from '@/src/components/ui';
 import { useGuard } from '@/src/components/useGuard';
 import { useKeyboardHeight } from '@/src/components/useKeyboardHeight';
 import * as q from '@/src/db/queries';
@@ -21,9 +21,10 @@ import {
   yearSummary,
   type Totals,
 } from '@/src/lib/calc';
-import { centsToInput, formatMoney, parseAmount } from '@/src/lib/money';
+import { centsToInput, formatMoney, formatSignedMoney, parseAmount } from '@/src/lib/money';
 import { today } from '@/src/lib/month';
-import { useAppTheme } from '@/src/theme';
+import { toneColor, useAppTheme } from '@/src/theme';
+import { tabularNums } from '@/src/typography';
 
 const COL_W = 92;
 const HEAD = ['Año', 'Ingresos', 'Gastado', 'Ahorro+Inv.', 'Deuda', 'Restante'];
@@ -67,6 +68,7 @@ function BankBalanceDialog(p: { current: number; onClose: (changed: boolean) => 
 export function TotalView() {
   const db = useSQLiteContext();
   const c = useAppTheme().colors;
+  const figure = useFigureStyle();
   const [cur, setCur] = useState('€');
   const [years, setYears] = useState<{ year: number; t: Totals }[] | null>(null);
   const [savings, setSavings] = useState(0);
@@ -116,8 +118,8 @@ export function TotalView() {
   const patrimonio = patrimonioTotal(savings, investments, bank);
   // El color va siempre explícito: `color: undefined` pisaría el del tema y el texto no cambiaría con él.
   const cell = (i: number, bold = false, color: string = c.onSurface) => [
-    { width: COL_W, textAlign: i === 0 ? ('left' as const) : ('right' as const), color },
-    bold && styles.bold,
+    { width: COL_W, textAlign: i === 0 ? ('left' as const) : ('right' as const), color, ...tabularNums },
+    bold && figure,
   ];
   const vals = (t: Totals, bold: boolean) => (
     <>
@@ -143,8 +145,8 @@ export function TotalView() {
           <>
             <HeroCard>
               <Text variant="labelMedium" style={{ color: c.onHeroMuted }}>Patrimonio total</Text>
-              <FitText size={32} style={[styles.bold, { color: patrimonio < 0 ? c.heroError : c.heroAccent }]}>
-                {m(patrimonio)}
+              <FitText size={32} style={[figure, { color: toneColor(patrimonio, c, true) }]}>
+                {formatSignedMoney(patrimonio, cur)}
               </FitText>
               <View style={styles.breakdown}>
                 <HeroStat label="Ahorros" value={m(savings)} />
@@ -153,7 +155,7 @@ export function TotalView() {
               <View style={styles.bankRow}>
                 <View style={styles.bankText}>
                   <Text variant="labelMedium" style={{ color: c.onHeroMuted }}>Cuenta del banco</Text>
-                  <FitText size={24} style={[styles.bold, { color: bank < 0 ? c.heroError : c.onHero }]}>{m(bank)}</FitText>
+                  <FitText size={24} style={[figure, { color: bank < 0 ? c.heroError : c.onHero }]}>{m(bank)}</FitText>
                   <Text variant="bodySmall" style={{ color: c.onHeroMuted }}>
                     Se actualiza automáticamente con los movimientos
                   </Text>
@@ -176,17 +178,17 @@ export function TotalView() {
               <>
                 <View style={[styles.grid, styles.section]}>
                   {cards.map((k) => (
-                    <Card key={k.label} style={[styles.card, { backgroundColor: c.elevation.level1 }]}>
+                    <Card key={k.label} mode="outlined" style={[styles.card, { backgroundColor: c.elevation.level1, borderColor: c.outlineVariant }]}>
                       <Card.Content>
                         <Text variant="labelMedium" style={{ color: c.onSurfaceVariant }}>{k.label}</Text>
-                        <FitText size={22} style={styles.bold}>{m(k.value)}</FitText>
+                        <FitText size={22} style={figure}>{m(k.value)}</FitText>
                       </Card.Content>
                     </Card>
                   ))}
                   <HeroCard style={styles.card}>
                     <Text variant="labelMedium" style={{ color: c.onHeroMuted }}>Restante</Text>
-                    <FitText size={22} style={[styles.bold, { color: total.remaining < 0 ? c.heroError : c.heroAccent }]}>
-                      {m(total.remaining)}
+                    <FitText size={22} style={[figure, { color: toneColor(total.remaining, c, true) }]}>
+                      {formatSignedMoney(total.remaining, cur)}
                     </FitText>
                   </HeroCard>
                 </View>
@@ -237,8 +239,7 @@ const styles = StyleSheet.create({
   title: { marginTop: 24, marginBottom: 8 },
   section: { marginTop: 16 },
   empty: { marginTop: 16 },
-  row: { flexDirection: 'row', alignItems: 'center', height: 36, borderBottomWidth: StyleSheet.hairlineWidth },
-  bold: { fontWeight: 'bold' },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
   breakdown: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, marginTop: 16 },
   bankRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8, marginTop: 12 },
   bankText: { flex: 1 },

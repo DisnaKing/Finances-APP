@@ -15,6 +15,7 @@ import { debtSchedule, debtStats, debtSummary, nper } from '@/src/lib/calc';
 import { centsToInput, formatMoney, formatPct, parseAmount } from '@/src/lib/money';
 import { currentMonth, formatDate, monthName, today } from '@/src/lib/month';
 import { useAppTheme } from '@/src/theme';
+import { font, tabularNums } from '@/src/typography';
 
 /** "3,5" → 3.5 ; vacío = 0 ; no válido = null */
 const parseRate = (t: string) => {
@@ -113,13 +114,16 @@ function AmortDialog(p: { debt: q.Debt; paid: Record<string, number>; cur: strin
             ))}
           </View>
           {rows.map((r) => {
-            const w = { fontWeight: p.paid[r.month] !== undefined ? ('bold' as const) : ('normal' as const) };
+            const paid = p.paid[r.month] !== undefined;
+            const w = paid
+              ? { fontFamily: font.bold, fontWeight: '400' as const, ...tabularNums }
+              : tabularNums;
             return (
               <View key={r.month} style={styles.row}>
                 <Text variant="bodySmall" style={[cell(1.1, false), w]}>{short(r.month)}</Text>
                 <Text variant="bodySmall" style={[cell(1), w]}>{m(r.payment)}</Text>
-                <Text variant="bodySmall" style={cell(1)}>{m(r.interest)}</Text>
-                <Text variant="bodySmall" style={cell(1)}>{m(r.balance)}</Text>
+                <Text variant="bodySmall" style={[cell(1), tabularNums]}>{m(r.interest)}</Text>
+                <Text variant="bodySmall" style={[cell(1), tabularNums]}>{m(r.balance)}</Text>
               </View>
             );
           })}
@@ -201,9 +205,9 @@ export default function Deudas() {
               title={d.name}
               description={() => (
                 <View>
-                  <Text variant="bodySmall">mín. {m(d.min_payment)} · {formatPct(d.annual_rate / 100, false)} anual</Text>
+                  <Text variant="bodySmall" style={tabularNums}>mín. {m(d.min_payment)} · {formatPct(d.annual_rate / 100, false)} anual</Text>
                   <ProgressBar progress={s.paidPct} style={styles.bar} />
-                  <Text variant="bodySmall">
+                  <Text variant="bodySmall" style={tabularNums}>
                     {formatPct(s.paidPct, false)} pagado
                     {s.currentBalance <= 0 ? ' · liquidada' : s.monthsLeft === null ? ' · no baja con el mínimo' : ` · ${s.monthsLeft} ${s.monthsLeft === 1 ? 'mes restante' : 'meses restantes'}`}
                   </Text>
@@ -212,7 +216,7 @@ export default function Deudas() {
               )}
               right={() => (
                 <View style={styles.end}>
-                  <Text variant="bodyLarge">{m(s.currentBalance)}</Text>
+                  <Text variant="bodyLarge" style={tabularNums}>{m(s.currentBalance)}</Text>
                   {s.currentBalance > 0 && (
                     <Button compact accessibilityLabel={`Pagar ${d.name}`} onPress={() => setDlg({ t: 'contrib', targetId: d.id, title: d.name, defaultAmount: Math.min(d.min_payment, s.currentBalance), c: null })}>Pagar</Button>
                   )}
@@ -231,7 +235,7 @@ export default function Deudas() {
             key={r.id}
             title={r.target_name ?? 'Deuda borrada'}
             description={formatDate(r.date)}
-            right={() => <Text variant="bodyLarge" style={styles.amt}>{m(r.amount)}</Text>}
+            right={() => <Text variant="bodyLarge" style={[styles.amt, tabularNums]}>{m(r.amount)}</Text>}
             onPress={() => {
               const debt = debts.find((x) => x.id === r.target_id);
               setDlg({ t: 'contrib', targetId: r.target_id, title: debt?.name ?? 'Deuda borrada', defaultAmount: debt?.min_payment ?? 0, c: r });

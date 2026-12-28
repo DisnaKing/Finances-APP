@@ -73,6 +73,12 @@ export function formatMoney(cents: number, currency = '€'): string {
   return `${cents < 0 && abs > 0 ? '-' : ''}${body}\u00A0${currency}`;
 }
 
+/** Como `formatMoney`, con "+" delante si el importe es positivo. El 0 y los no finitos no llevan signo. */
+export function formatSignedMoney(cents: number, currency = '€'): string {
+  const s = formatMoney(cents, currency);
+  return Number.isFinite(cents) && cents > 0 ? `+${s}` : s;
+}
+
 /** 1299 → "12,99" (para editar en un campo) */
 export function centsToInput(cents: number): string {
   const abs = Math.abs(Math.round(cents));

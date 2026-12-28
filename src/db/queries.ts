@@ -2,6 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { billVisible, monthSummary, parseBankInitial, reactivationPlan, yearSummary, type MonthInput } from '@/src/lib/calc';
 import { norm, validateBackup, type ImportPlan } from '@/src/lib/importXlsx';
 import { addMonths, currentMonth, monthOf, monthRange, today } from '@/src/lib/month';
+import { parseThemePreference, type ThemePreference } from '@/src/lib/themePref';
 
 // Solo runAsync/getAllAsync/withTransactionAsync: withExclusiveTransactionAsync usa otra conexión
 // con foreign_keys OFF y no dispararía las cascadas.
@@ -42,10 +43,10 @@ export type Expense = {
 
 // --- Ajustes y categorías ---
 
-export async function getSettings(db: SQLiteDatabase): Promise<{ currency: string; bankInitial: number }> {
+export async function getSettings(db: SQLiteDatabase): Promise<{ currency: string; bankInitial: number; theme: ThemePreference }> {
   const rows = await db.getAllAsync<{ key: string; value: string }>('SELECT key, value FROM settings');
   const s = Object.fromEntries(rows.map((r) => [r.key, r.value]));
-  return { currency: s.currency ?? '€', bankInitial: parseBankInitial(s.bank_initial) };
+  return { currency: s.currency ?? '€', bankInitial: parseBankInitial(s.bank_initial), theme: parseThemePreference(s.theme) };
 }
 
 export const listCategories = (db: SQLiteDatabase) =>
@@ -403,6 +404,9 @@ const setSetting = (db: SQLiteDatabase, key: string, value: string) =>
 
 export const setCurrency = (db: SQLiteDatabase, currency: string) => write(() => setSetting(db, 'currency', currency));
 
+/** Preferencia de tema: sistema, claro u oscuro. */
+export const setTheme = (db: SQLiteDatabase, theme: ThemePreference) => write(() => setSetting(db, 'theme', theme));
+
 /** Offset interno de la cuenta del banco, en céntimos enteros (puede ser negativo). */
 export const setBankInitial = (db: SQLiteDatabase, cents: number) =>
   write(() => setSetting(db, 'bank_initial', String(Math.trunc(cents))));
@@ -500,6 +504,8 @@ export const restoreBackup = (db: SQLiteDatabase, json: unknown) =>
     // Copias anteriores a v6 no traen el offset de la cuenta: se deja a 0.
     await db.runAsync("INSERT OR IGNORE INTO settings (key, value) VALUES ('bank_initial', '0')");
     await db.runAsync("INSERT OR IGNORE INTO settings (key, value) VALUES ('currency', '€')");
+    // Copias anteriores a v8 no traen la preferencia de tema: se sigue el sistema.
+    await db.runAsync("INSERT OR IGNORE INTO settings (key, value) VALUES ('theme', 'system')");
   });
 
 /** Movimientos para el CSV: [fecha, tipo, concepto, categoría/destino, importe en céntimos]. */

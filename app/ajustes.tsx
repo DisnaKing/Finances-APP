@@ -7,6 +7,8 @@ import { File } from 'expo-file-system';
 import { useSQLiteContext } from 'expo-sqlite';
 import { AmountField } from '@/src/components/AmountField';
 import { ConfirmDialog } from '@/src/components/ConfirmDialog';
+import { ThemeSelector } from '@/src/components/ThemeSelector';
+import { useThemePreference } from '@/src/components/ThemePreference';
 import { saveFile } from '@/src/components/saveFile';
 import { useGuard } from '@/src/components/useGuard';
 import { useKeyboardHeight } from '@/src/components/useKeyboardHeight';
@@ -16,6 +18,7 @@ import { NOT_BUDGET, parseWorkbook, validateBackup } from '@/src/lib/importXlsx'
 import { backupName, toCsv } from '@/src/lib/export';
 import { centsToInput, formatMoney, parseAmount } from '@/src/lib/money';
 import { monthName, today } from '@/src/lib/month';
+import { tabularNums } from '@/src/typography';
 
 type Bill = Awaited<ReturnType<typeof q.listAllBills>>[number];
 type Dlg = { t: 'cat'; cat: q.Category | null } | { t: 'bill'; bill: Bill } | null;
@@ -137,6 +140,7 @@ function BillDialog(p: { bill: Bill; onClose: (changed: boolean) => void }) {
 export default function Ajustes() {
   const db = useSQLiteContext();
   const c = useTheme().colors;
+  const { reload: reloadTheme } = useThemePreference();
   const [cur, setCur] = useState('€');
   const [bank, setBank] = useState('');
   const [cats, setCats] = useState<q.Category[]>([]);
@@ -286,6 +290,7 @@ export default function Ajustes() {
         setImpOk(await pending.apply());
         setPending(null);
         await load();
+        await reloadTheme();
       } catch (e) {
         setPending(null);
         fail(e, 'No se pudo importar; no se ha cambiado nada.');
@@ -295,6 +300,11 @@ export default function Ajustes() {
   return (
     <View style={[styles.flex, { backgroundColor: c.background }]}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <Text variant="titleMedium">Apariencia</Text>
+        <ThemeSelector />
+        <HelperText type="info" visible>Sistema sigue el tema del dispositivo. El cambio se aplica al momento.</HelperText>
+
+        <Divider style={styles.div} />
         <Text variant="titleMedium">General</Text>
         <HelperText type="error" visible={loadErr}>No se pudieron cargar los ajustes.</HelperText>
         <TextInput mode="outlined" dense label="Moneda" value={cur} onChangeText={(t) => edit(() => setCur(t))} error={!!curErr} maxLength={4} autoCorrect={false} />
@@ -319,6 +329,7 @@ export default function Ajustes() {
             key={b.id}
             title={b.concept}
             description={`${formatMoney(b.budget, cur)} · desde ${monthName(b.start_month)}${b.end_month ? ` hasta ${monthName(b.end_month)}` : ''}`}
+            descriptionStyle={tabularNums}
             descriptionNumberOfLines={3}
             right={() =>
               b.end_month ? (

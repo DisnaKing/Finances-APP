@@ -24,6 +24,7 @@ import { useKeyboardHeight } from '@/src/components/useKeyboardHeight';
 import * as q from '@/src/db/queries';
 import type { Bill, Expense, Income } from '@/src/db/queries';
 import { centsToInput, formatMoney, parseAmount } from '@/src/lib/money';
+import { tabularNums } from '@/src/typography';
 
 const parse = (t: string) => (t.trim() === '' ? 0 : parseAmount(t)); // vacío = 0
 
@@ -190,7 +191,7 @@ export default function Mes() {
           <List.Item
             key={i.id}
             title={i.concept}
-            right={() => <Text variant="bodyLarge" style={styles.amt}>{m(i.amount)}</Text>}
+            right={() => <Text variant="bodyLarge" style={[styles.amt, tabularNums]}>{m(i.amount)}</Text>}
             onPress={() => setDlg({ t: 'income', inc: i })}
           />
         ))}
@@ -198,7 +199,7 @@ export default function Mes() {
 
         <View style={[styles.between, styles.title]}>
           <Text variant="titleMedium">Facturas</Text>
-          <Text variant="bodyMedium">
+          <Text variant="bodyMedium" style={tabularNums}>
             {m(sum(bills.map((b) => b.payment_amount ?? 0)))}
           </Text>
         </View>
@@ -207,6 +208,11 @@ export default function Mes() {
             key={b.id}
             title={b.concept}
             left={() => (
+              <View
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: !!b.paid }}
+                accessibilityLabel={b.paid ? `${b.concept}, pagada` : `${b.concept}, sin pagar`}
+              >
               <Checkbox
                 status={b.paid ? 'checked' : 'unchecked'}
                 onPress={async () => {
@@ -218,9 +224,10 @@ export default function Mes() {
                   load();
                 }}
               />
+              </View>
             )}
             right={() => (
-              <Text variant="bodyLarge" style={[styles.amt, b.payment_amount === null && { color: c.outline }]}>
+              <Text variant="bodyLarge" style={[styles.amt, tabularNums, b.payment_amount === null && { color: c.outline }]}>
                 {m(b.payment_amount ?? b.budget)}
               </Text>
             )}
@@ -231,7 +238,7 @@ export default function Mes() {
 
         <View style={[styles.between, styles.title]}>
           <Text variant="titleMedium">Gastos</Text>
-          <Text variant="bodyMedium">{m(sum(exps.map((e) => e.amount)))}</Text>
+          <Text variant="bodyMedium" style={tabularNums}>{m(sum(exps.map((e) => e.amount)))}</Text>
         </View>
         {exps.length === 0 && (
           <View style={styles.empty}>
@@ -246,7 +253,7 @@ export default function Mes() {
             description={`${e.category_name ?? 'Sin categoría'} · ${e.date.slice(8)}/${e.date.slice(5, 7)}`}
             right={() => (
               <View style={styles.rowEnd}>
-                <Text variant="bodyLarge">{m(e.amount)}</Text>
+                <Text variant="bodyLarge" style={tabularNums}>{m(e.amount)}</Text>
                 <IconButton icon="delete-outline" accessibilityLabel="Borrar gasto" onPress={() => confirm(`¿Borrar el gasto "${e.concept}"?`, () => q.deleteExpense(db, e.id))} />
               </View>
             )}

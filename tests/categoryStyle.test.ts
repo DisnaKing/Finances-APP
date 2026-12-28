@@ -14,13 +14,18 @@ import {
   withCategoryDefaults,
 } from '../src/lib/categoryStyle.ts';
 import { validateBackup } from '../src/lib/importXlsx.ts';
-import { darkPalette, lightPalette } from '../src/lib/palette.ts';
+import { PALETTE_IDS, PALETTES } from '../src/lib/palette.ts';
 
-const SURFACES = [lightPalette.background, lightPalette.surface, darkPalette.background, darkPalette.surface];
+const SURFACES = PALETTE_IDS.flatMap((id) => [
+  PALETTES[id].light.background,
+  PALETTES[id].light.surface,
+  PALETTES[id].dark.background,
+  PALETTES[id].dark.surface,
+]);
 
 test('schema v9: color e icono de categoría, idempotente por versión', () => {
   const schema = readFileSync(new URL('../src/db/schema.ts', import.meta.url), 'utf8');
-  assert.match(schema, /LATEST = 9/);
+  assert.match(schema, /LATEST = 10/);
   assert.match(schema, /if \(v < 9\)/);
   assert.match(schema, /ALTER TABLE category ADD COLUMN color TEXT/);
   assert.match(schema, /ALTER TABLE category ADD COLUMN icon TEXT/);
@@ -84,7 +89,7 @@ test('copias JSON antiguas sin color ni icono siguen siendo válidas y se rellen
       category: [{ id: 1, name: 'Mercado', kind: 'needs', sort: 1 }, { id: 2, name: 'Café', kind: 'needs', sort: 2 }],
     },
   };
-  assert.doesNotThrow(() => validateBackup(old, ['category'], 9));
+  assert.doesNotThrow(() => validateBackup(old, ['category'], 10));
   const [mercado, cafe] = old.tables.category.map((row) => withCategoryDefaults(row));
   assert.equal(mercado.color, '#15803D');
   assert.equal(mercado.icon, 'cart-outline');

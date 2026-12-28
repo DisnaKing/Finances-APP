@@ -19,7 +19,7 @@ Leer junto a `PLAN.md` (qué y por qué) y `CLAUDE.md` (restricciones). Si algo 
 ## Estructura
 ```
 app/                    rutas expo-router
-  _layout.tsx           PaperProvider + SQLiteProvider + tema Sistema/Claro/Oscuro (persistido)
+  _layout.tsx           PaperProvider + SQLiteProvider + tema Sistema/Claro/Oscuro y paleta (persistidos)
   (tabs)/_layout.tsx    5 pestañas: index (Inicio), mes, patrimonio, deudas, totales. Engranaje de Ajustes en el encabezado.
   (tabs)/index.tsx      Inicio
   (tabs)/mes.tsx        Movimientos del mes
@@ -31,7 +31,7 @@ app/                    rutas expo-router
   ahorro.tsx, inversion.tsx  redirecciones a /patrimonio?vista=
 src/
   theme.ts              esquemas MD3 claro/oscuro (paleta en lib/palette.ts)
-  lib/palette.ts        tokens de color Fintech y pares de contraste
+  lib/palette.ts        4 paletas (claro/oscuro), tokens MD3 y pares de contraste
   typography.ts         Inter y cifras tabulares
   db/schema.ts          migraciones (PRAGMA user_version)
   db/queries.ts         acceso a datos (funciones async pequeñas, sin ORM)
@@ -42,10 +42,11 @@ src/
 tests/                  *.test.ts + fixtures del Excel (no se suben a EAS)
 ```
 
-## Esquema SQLite (v9)
+## Esquema SQLite (v10)
 ```sql
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
--- keys: currency('€'), bank_initial('0'), theme('system'|'light'|'dark')  -- v6: offset de la cuenta; v8: preferencia de tema
+-- keys: currency('€'), bank_initial('0'), theme('system'|'light'|'dark'), palette('cobalto'|'indigo'|'ambar'|'bosque')
+-- v6: offset de la cuenta; v8: preferencia de tema; v10: paleta de color (cobalto por defecto)
 
 CREATE TABLE category (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE,
   kind TEXT NOT NULL CHECK (kind IN ('needs','wants')), sort INTEGER NOT NULL DEFAULT 0,
@@ -91,7 +92,7 @@ CREATE TABLE contribution (id INTEGER PRIMARY KEY, date TEXT NOT NULL,
 
 Inversión con unidades: si la aportación tiene `units > 0`, esas son las participaciones; si no, `unidades = amount / price`. `precio medio = coste total / unidades totales` (incluye `initial` + `initial_units` cuando hay unidades iniciales). Sirve de histórico de compras.
 
-Precio de mercado: con `ticker`, la app consulta Yahoo Finance (endpoint `chart`, sin clave) al abrir y al volver a primer plano (máx. 1 vez cada 10 min) y desde «Actualizar precios». Si cotiza en otra moneda convierte con el par `APPXXX=X`; GBp → GBP. Si falla conserva el último precio. Valor = `(unidades iniciales si initial_units > 0 + unidades de aportaciones con units o precio) × precio actual + inicial a coste solo si initial_units es NULL + aportaciones sin unidades ni precio (a coste)`. Sin ticker, valoración manual como antes. Solo se envía el ticker. Las copias JSON incluyen `initial_units` y `units`; las copias anteriores se restauran con NULL. Las copias anteriores a v9 no traen `color` ni `icon` de categoría: al restaurar se rellenan con la semilla (o la paleta, si el nombre es nuevo) y un valor válido de la copia se conserva. El gráfico de patrimonio a coste cuenta el inicial de una inversión desde su primera aportación; si no hay aportaciones, solo en el día de hoy.
+Precio de mercado: con `ticker`, la app consulta Yahoo Finance (endpoint `chart`, sin clave) al abrir y al volver a primer plano (máx. 1 vez cada 10 min) y desde «Actualizar precios». Si cotiza en otra moneda convierte con el par `APPXXX=X`; GBp → GBP. Si falla conserva el último precio. Valor = `(unidades iniciales si initial_units > 0 + unidades de aportaciones con units o precio) × precio actual + inicial a coste solo si initial_units es NULL + aportaciones sin unidades ni precio (a coste)`. Sin ticker, valoración manual como antes. Solo se envía el ticker. Las copias JSON incluyen `initial_units` y `units`; las copias anteriores se restauran con NULL. Las copias anteriores a v9 no traen `color` ni `icon` de categoría: al restaurar se rellenan con la semilla (o la paleta, si el nombre es nuevo) y un valor válido de la copia se conserva. Las copias anteriores a v10 no traen `palette`: al restaurar se usa Azul Cobalto y Grafito. Un valor de paleta desconocido también cae en esa paleta por defecto. Tras importar se recarga el tema activo. El gráfico de patrimonio a coste cuenta el inicial de una inversión desde su primera aportación; si no hay aportaciones, solo en el día de hoy.
 `PRAGMA foreign_keys = ON` al abrir. Borrar meta/activo/deuda borra sus aportaciones (hacerlo en la misma transacción, `target_id` no es FK polimórfica).
 
 ## Reglas de cálculo (`src/lib/calc.ts`), todo en céntimos
@@ -144,4 +145,4 @@ El patrimonio se muestra aunque aún no haya movimientos mensuales.
 - Selector de mes compartido (contexto o parámetro) en Inicio y Mes; por defecto el mes actual.
 - Mes: secciones Ingresos (editar importes, añadir concepto; si el mes no tiene ingresos, copiar los conceptos del mes anterior con importe 0 o crear Sueldo/Ingresos extra/Otros), Facturas (check = pagada; al marcar sin pago crea uno con el importe mensual de la factura), Gastos (lista por fecha desc, tocar para editar, borrar con confirmación).
 - Estados vacíos con una línea y una acción. Errores de validación junto al campo.
-- Tema Fintech de alto contraste, claro u oscuro. Ajustes guarda la preferencia Sistema / Claro / Oscuro en SQLite y la aplica al momento (también StatusBar). Tipografía Inter; importes con `tabular-nums`. Contraste WCAG AA en ambos modos.
+- Tema de alto contraste, claro u oscuro, combinable con 4 paletas: Azul Cobalto y Grafito (por defecto), Índigo y Violeta, Ámbar / Dorado y Carbón, Verde Bosque y Arena. Ajustes guarda Sistema / Claro / Oscuro (`settings.theme`) y la paleta (`settings.palette`) en SQLite y las aplica al momento (Paper MD3, navegación, pestaña activa, tarjetas, pistas de progreso y StatusBar). El selector de paleta muestra muestras circulares, marca de verificación y estado seleccionado (no solo color). Tipografía Inter; importes con `tabular-nums`. Contraste WCAG AA en las 8 combinaciones.

@@ -9,13 +9,13 @@ export const SEEDED_CATEGORIES: readonly SeedCategory[] = [
   { name: 'Mercado', color: '#15803D', icon: 'cart-outline', colorName: 'Verde' },
   { name: 'Transporte', color: '#377FBE', icon: 'bus', colorName: 'Azul' },
   { name: 'Restaurante', color: '#C2410C', icon: 'silverware-fork-knife', colorName: 'Naranja' },
-  { name: 'Entretenimiento', color: '#9D12E2', icon: 'movie-open', colorName: 'Violeta' },
+  { name: 'Entretenimiento', color: '#A019E3', icon: 'movie-open', colorName: 'Violeta' },
   { name: 'Salud', color: '#0F766E', icon: 'medical-bag', colorName: 'Verde azulado' },
   { name: 'Cuidado personal', color: '#E2129D', icon: 'spa', colorName: 'Rosa' },
   { name: 'Hogar', color: '#B45309', icon: 'home-outline', colorName: 'Ámbar' },
   { name: 'Compras', color: '#0E7490', icon: 'shopping', colorName: 'Cian' },
   { name: 'Educación', color: '#4D7C0F', icon: 'school', colorName: 'Lima' },
-  { name: 'Vacaciones', color: '#0369A1', icon: 'airplane', colorName: 'Azul cielo' },
+  { name: 'Vacaciones', color: '#0B6EA4', icon: 'airplane', colorName: 'Azul cielo' },
   { name: 'Mascotas', color: '#A16207', icon: 'paw', colorName: 'Dorado' },
   { name: 'Otros', color: '#E22E12', icon: 'tag-outline', colorName: 'Rojo' },
 ];
@@ -25,7 +25,7 @@ export const MONTH_BLOCKS = [
   { key: 'billsSpent', label: 'Facturas', icon: 'receipt', color: '#377FBE' },
   { key: 'expensesSpent', label: 'Gastos', icon: 'cash', color: '#C2410C' },
   { key: 'saved', label: 'Ahorros', icon: 'piggy-bank', color: '#15803D' },
-  { key: 'invested', label: 'Inversión', icon: 'chart-line', color: '#9D12E2' },
+  { key: 'invested', label: 'Inversión', icon: 'chart-line', color: '#A019E3' },
   { key: 'debtPaid', label: 'Deuda', icon: 'credit-card-outline', color: '#E22E12' },
 ] as const;
 

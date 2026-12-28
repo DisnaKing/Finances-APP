@@ -9,6 +9,7 @@ import { AmountField } from '@/src/components/AmountField';
 import { CategoryBadge, SettingsCard, tapContent } from '@/src/components/cards';
 import { CategoryPicker } from '@/src/components/CategoryPicker';
 import { ConfirmDialog } from '@/src/components/ConfirmDialog';
+import { PaletteSelector } from '@/src/components/PaletteSelector';
 import { ThemeSelector } from '@/src/components/ThemeSelector';
 import { categoryAppearance } from '@/src/lib/categoryStyle';
 import { useThemePreference } from '@/src/components/ThemePreference';
@@ -310,7 +311,8 @@ export default function Ajustes() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <SettingsCard icon="palette" title="Apariencia">
           <ThemeSelector />
-          <HelperText type="info" visible>Sistema sigue el tema del dispositivo. El cambio se aplica al momento.</HelperText>
+          <PaletteSelector />
+          <HelperText type="info" visible>Sistema sigue el tema del dispositivo. El tema y la paleta se aplican al momento.</HelperText>
         </SettingsCard>
 
         <SettingsCard icon="cog" title="General">

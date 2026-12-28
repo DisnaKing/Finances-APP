@@ -136,7 +136,7 @@ export default function Inicio() {
                       <Text variant="titleMedium" allowFontScaling style={styles.flex}>{b.label}</Text>
                       <Text variant="titleMedium" allowFontScaling style={tabularNums}>{m(s[b.key])}</Text>
                     </View>
-                    <Bar progress={shareOf(s[b.key], blockMax)} height={8} color={b.color} track={c.outlineVariant} />
+                    <Bar progress={shareOf(s[b.key], blockMax)} height={8} color={b.color} track={c.track} />
                   </View>
                 ))}
 
@@ -153,7 +153,7 @@ export default function Inicio() {
                         <Text variant="titleMedium" allowFontScaling style={styles.flex}>{g.name}</Text>
                         <Text variant="titleMedium" allowFontScaling style={tabularNums}>{m(g.amount)}</Text>
                       </View>
-                      <Bar progress={shareOf(g.amount, expenseMax)} height={8} color={g.color} track={c.outlineVariant} />
+                      <Bar progress={shareOf(g.amount, expenseMax)} height={8} color={g.color} track={c.track} />
                     </View>
                   ))
                 )}

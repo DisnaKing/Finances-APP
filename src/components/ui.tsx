@@ -4,7 +4,7 @@ import { PixelRatio, StyleSheet, View, type StyleProp, type TextStyle, type View
 import { Text } from 'react-native-paper';
 import { ContextualFab } from '@/src/components/ContextualFab';
 import { useThemePreference } from '@/src/components/ThemePreference';
-import { useAppTheme } from '@/src/theme';
+import { SPACE, useAppTheme } from '@/src/theme';
 import { figureText, tabularNums } from '@/src/typography';
 
 /** FAB "+" hacia /gasto (Inicio y Mes). */
@@ -80,6 +80,6 @@ export function HeroStat({ label, value, end }: { label: string; value: string; 
 }
 
 const styles = StyleSheet.create({
-  hero: { borderRadius: 14, padding: 16, borderWidth: 1 },
+  hero: { borderRadius: 14, padding: SPACE.heroPad, borderWidth: 1 },
   stat: { flex: 1, minWidth: 0 },
 });

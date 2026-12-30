@@ -5,10 +5,11 @@ import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { MonthSelector } from '@/src/components/MonthSelector';
 import { useMonth } from '@/src/components/MonthContext';
-import { CategoryBadge, EmptyState, SignedFigure } from '@/src/components/cards';
+import { CategoryBadge, EmptyState, ExpandToggle, GroupedCard, ListRow, SectionHeader, SignedFigure } from '@/src/components/cards';
 import { AddExpenseFab, Bar, FitText, HeroCard, useFigureStyle } from '@/src/components/ui';
 import { MONTH_BLOCKS, groupExpenses } from '@/src/lib/categoryStyle';
 import { shareOf } from '@/src/lib/charts';
+import { CATEGORY_PREVIEW, SPACE, previewSlice } from '@/src/lib/layout';
 import { currentPatrimonio, ensureIncomes, listExpenses, monthInput } from '@/src/db/queries';
 import type { Expense } from '@/src/db/queries';
 import { monthSummary } from '@/src/lib/calc';
@@ -27,6 +28,7 @@ export default function Inicio() {
   const [s, setS] = useState<Summary | null>(null);
   const [pat, setPat] = useState<Patrimonio | null>(null);
   const [exps, setExps] = useState<Expense[]>([]);
+  const [showAllCats, setShowAllCats] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -61,6 +63,7 @@ export default function Inicio() {
   const blockMax = s ? Math.max(s.income, ...MONTH_BLOCKS.map((b) => s[b.key]), 1) : 1;
   const groups = groupExpenses(exps);
   const expenseMax = Math.max(1, ...groups.map((g) => g.amount));
+  const visibleCats = previewSlice(groups, showAllCats, CATEGORY_PREVIEW);
   const monthEmpty = s !== null && s.income === 0 && s.spent === 0 && s.saved === 0 && s.invested === 0 && s.debtPaid === 0;
 
   return (
@@ -71,8 +74,8 @@ export default function Inicio() {
           <>
             <HeroCard style={styles.hero}>
               <Text variant="labelLarge" allowFontScaling style={{ color: c.onHeroMuted }}>Restante del mes</Text>
-              <SignedFigure cents={s.remaining} currency={cur} onHero size={34} fill />
-              <Bar progress={ratio(Math.max(0, s.remaining))} height={8} color={c.heroAccent} track={c.heroTrack} />
+              <SignedFigure cents={s.remaining} currency={cur} onHero size={30} fill />
+              <Bar progress={ratio(Math.max(0, s.remaining))} height={6} color={c.heroAccent} track={c.heroTrack} />
               {s.income > 0 && (
                 <Text variant="bodyMedium" allowFontScaling style={[tabularNums, { color: c.onHeroMuted }]}>
                   Queda el {formatPct(ratio(s.remaining), false)} de los ingresos
@@ -90,18 +93,18 @@ export default function Inicio() {
                   { backgroundColor: c.elevation.level1, borderColor: c.outlineVariant, opacity: pressed ? 0.88 : 1 },
                 ]}
               >
-                <View style={styles.patHead}>
-                  <CategoryBadge icon="wallet" color={c.primary} />
-                  <View style={styles.flex}>
-                    <Text variant="titleMedium" allowFontScaling>Patrimonio total</Text>
-                    <Text variant="bodyMedium" allowFontScaling style={{ color: c.onSurfaceVariant }}>
-                      Ahorros, inversiones y cuenta del banco
-                    </Text>
-                  </View>
+                <CategoryBadge icon="wallet" color={c.primary} />
+                <View style={styles.flex}>
+                  <Text variant="titleMedium" allowFontScaling>Patrimonio total</Text>
+                  <Text variant="bodySmall" allowFontScaling style={{ color: c.onSurfaceVariant }}>
+                    Ahorros, inversiones y cuenta del banco
+                  </Text>
                 </View>
-                <FitText size={28} style={[figure, { color: toneColor(pat.total, c) }]}>
-                  {formatSignedMoney(pat.total, cur)}
-                </FitText>
+                <View style={styles.patAmt}>
+                  <FitText size={20} style={[figure, { textAlign: 'right', color: toneColor(pat.total, c) }]}>
+                    {formatSignedMoney(pat.total, cur)}
+                  </FitText>
+                </View>
               </Pressable>
             )}
 
@@ -112,8 +115,8 @@ export default function Inicio() {
                 { label: 'Ahorro + inv.', value: s.saved + s.invested },
               ].map((t) => (
                 <View key={t.label} style={[styles.tile, { backgroundColor: c.elevation.level1, borderColor: c.outlineVariant }]}>
-                  <Text variant="labelLarge" allowFontScaling style={{ color: c.onSurfaceVariant }}>{t.label}</Text>
-                  <FitText size={18} style={figure}>{m(t.value)}</FitText>
+                  <Text variant="labelMedium" allowFontScaling style={{ color: c.onSurfaceVariant }}>{t.label}</Text>
+                  <FitText size={16} style={figure}>{m(t.value)}</FitText>
                 </View>
               ))}
             </View>
@@ -128,34 +131,49 @@ export default function Inicio() {
               />
             ) : (
               <>
-                <Text variant="titleMedium" allowFontScaling style={styles.title}>Desglose del mes</Text>
-                {MONTH_BLOCKS.map((b) => (
-                  <View key={b.key} style={[styles.block, { backgroundColor: c.elevation.level1, borderColor: c.outlineVariant }]}>
-                    <View style={styles.blockHead}>
-                      <CategoryBadge icon={b.icon} color={b.color} />
-                      <Text variant="titleMedium" allowFontScaling style={styles.flex}>{b.label}</Text>
-                      <Text variant="titleMedium" allowFontScaling style={tabularNums}>{m(s[b.key])}</Text>
-                    </View>
-                    <Bar progress={shareOf(s[b.key], blockMax)} height={8} color={b.color} track={c.track} />
-                  </View>
-                ))}
+                <SectionHeader title="Desglose del mes" />
+                <GroupedCard>
+                  {MONTH_BLOCKS.map((b) => (
+                    <ListRow
+                      key={b.key}
+                      title={b.label}
+                      amount={m(s[b.key])}
+                      leading={<CategoryBadge icon={b.icon} color={b.color} />}
+                      twoLine
+                      footer={<Bar progress={shareOf(s[b.key], blockMax)} height={6} color={b.color} track={c.track} />}
+                      accessibilityLabel={`${b.label}, ${m(s[b.key])}`}
+                    />
+                  ))}
+                </GroupedCard>
 
-                <Text variant="titleMedium" allowFontScaling style={styles.title}>Por categoría</Text>
+                <SectionHeader title="Por categoría" />
                 {groups.length === 0 ? (
                   <Text variant="bodyMedium" allowFontScaling style={{ color: c.onSurfaceVariant }}>
                     Este mes no hay gastos por categoría.
                   </Text>
                 ) : (
-                  groups.map((g) => (
-                    <View key={`${g.id ?? 'none'}`} style={[styles.block, { backgroundColor: c.elevation.level1, borderColor: c.outlineVariant }]}>
-                      <View style={styles.blockHead}>
-                        <CategoryBadge icon={g.icon} color={g.color} />
-                        <Text variant="titleMedium" allowFontScaling style={styles.flex}>{g.name}</Text>
-                        <Text variant="titleMedium" allowFontScaling style={tabularNums}>{m(g.amount)}</Text>
-                      </View>
-                      <Bar progress={shareOf(g.amount, expenseMax)} height={8} color={g.color} track={c.track} />
-                    </View>
-                  ))
+                  <>
+                    <GroupedCard>
+                      {visibleCats.map((g) => (
+                        <ListRow
+                          key={`${g.id ?? 'none'}`}
+                          title={g.name}
+                          amount={m(g.amount)}
+                          leading={<CategoryBadge icon={g.icon} color={g.color} />}
+                          twoLine
+                          footer={<Bar progress={shareOf(g.amount, expenseMax)} height={6} color={g.color} track={c.track} />}
+                          accessibilityLabel={`${g.name}, ${m(g.amount)}`}
+                        />
+                      ))}
+                    </GroupedCard>
+                    {groups.length > CATEGORY_PREVIEW ? (
+                      <ExpandToggle
+                        expanded={showAllCats}
+                        onPress={() => setShowAllCats((v) => !v)}
+                        label={showAllCats ? 'Ver menos' : 'Ver todas'}
+                      />
+                    ) : null}
+                  </>
                 )}
               </>
             )}
@@ -169,14 +187,30 @@ export default function Inicio() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  scroll: { flex: 1, marginBottom: 80 },
-  content: { padding: 16, paddingBottom: 24 },
-  hero: { marginTop: 8, gap: 8 },
-  pat: { marginTop: 10, borderWidth: 1, borderRadius: 14, padding: 14, gap: 8, minHeight: 48 },
-  patHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  tiles: { flexDirection: 'row', gap: 10, marginTop: 10 },
-  tile: { flex: 1, minWidth: 0, minHeight: 72, borderRadius: 14, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 12, gap: 6, justifyContent: 'center' },
-  title: { marginTop: 22, marginBottom: 8 },
-  block: { borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 10, gap: 10 },
-  blockHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  scroll: { flex: 1 },
+  content: { padding: SPACE.screen, paddingBottom: SPACE.fabClearance },
+  hero: { marginTop: 4, gap: 6 },
+  pat: {
+    marginTop: SPACE.cardGap,
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: SPACE.cardPad,
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  patAmt: { maxWidth: '42%', minWidth: 88 },
+  tiles: { flexDirection: 'row', gap: SPACE.cardGap, marginTop: SPACE.cardGap },
+  tile: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 56,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    gap: 2,
+    justifyContent: 'center',
+  },
 });

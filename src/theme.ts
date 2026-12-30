@@ -1,7 +1,11 @@
 import { MD3DarkTheme, MD3LightTheme, adaptNavigationTheme, configureFonts, useTheme, type MD3Theme } from 'react-native-paper';
 import { DarkTheme as NavDark, DefaultTheme as NavLight } from 'expo-router';
 import { DEFAULT_PALETTE, paletteOf, type Palette, type PaletteId } from '@/src/lib/palette';
+import { SPACE } from '@/src/lib/layout';
 import { font } from '@/src/typography';
+
+/** Ritmo vertical compartido (padding de tarjeta, hueco entre bloques, holgura del FAB). */
+export { SPACE };
 
 type NavTheme = Parameters<typeof adaptNavigationTheme>[0]['reactNavigationLight'] & {};
 

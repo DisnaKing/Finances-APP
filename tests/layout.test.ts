@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   CATEGORY_PREVIEW,
   HISTORY_PREVIEW,
+  NARROW_CONTAINER,
+  NARROW_WINDOW,
   SPACE,
   hiddenAnnualCount,
   isEmptyMonth,
@@ -25,6 +27,9 @@ test('preferSingleColumn: ancho estrecho o letra grande', () => {
   assert.equal(preferSingleColumn(320, 1), true);
   assert.equal(preferSingleColumn(390, 1.3), true);
   assert.equal(preferSingleColumn(390, 1.29), false);
+  assert.equal(preferSingleColumn(358, 1, NARROW_CONTAINER), false);
+  assert.equal(preferSingleColumn(288, 1, NARROW_CONTAINER), true);
+  assert.equal(NARROW_WINDOW, 360);
 });
 
 test('previewSlice recorta y respeta la expansión', () => {

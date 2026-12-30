@@ -62,13 +62,16 @@ export function PeriodChart({
   const signKey = series.find((s) => s.signed)?.key;
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const ids = points.map((p) => p.id).join('|');
+  const scrollToSelected = () => {
+    const i = points.findIndex((p) => p.id === (selected ?? points[0]?.id));
+    if (i < 0) return;
+    scrollRef.current?.scrollTo({ x: Math.max(0, i * 72 - 24), animated: false });
+  };
   // Cada serie escala contra su propio máximo: el patrimonio no aplasta un gasto pequeño.
   const maxOf = (key: string) => axisMax(points.map((p) => p.values[key]));
 
   useEffect(() => {
-    const i = points.findIndex((p) => p.id === (selected ?? points[0]?.id));
-    if (i < 0) return;
-    scrollRef.current?.scrollTo({ x: Math.max(0, i * 72 - 24), animated: false });
+    scrollToSelected();
   }, [selected, ids]);
 
   return (
@@ -127,7 +130,14 @@ export function PeriodChart({
         })}
       </View>
 
-      <ScrollView ref={scrollRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+      <ScrollView
+        ref={scrollRef}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.scroll}
+        onLayout={scrollToSelected}
+        onContentSizeChange={scrollToSelected}
+      >
         <View style={styles.row}>
         {points.map((p) => {
           const on = p.id === point?.id;

@@ -19,8 +19,13 @@ export const HISTORY_PREVIEW = 3;
 export const CATEGORY_PREVIEW = 5;
 export const PRIMARY_CATEGORIES = 5;
 
+/** Ancho de ventana por debajo del cual una rejilla pasa a 1 columna. */
+export const NARROW_WINDOW = 360;
+/** Ancho útil del contenedor (ventana menos paddings) para el mismo corte. */
+export const NARROW_CONTAINER = 300;
+
 /** Una columna si el ancho es estrecho o la letra del sistema es grande. */
-export function preferSingleColumn(width: number, fontScale: number, minWidth = 360, maxScale = 1.3): boolean {
+export function preferSingleColumn(width: number, fontScale: number, minWidth = NARROW_WINDOW, maxScale = 1.3): boolean {
   return width < minWidth || fontScale >= maxScale;
 }
 

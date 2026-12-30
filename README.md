@@ -6,14 +6,14 @@ Los datos se guardan **solo en el móvil** (SQLite local). No hay servidor ni cu
 
 ## Qué hace
 
-- **Inicio**: restante del mes, patrimonio total (abre Patrimonio), tres indicadores y desglose por bloque y por categoría (color e icono). Sin presupuestos.
-- **Mes**: ingresos, facturas (con ✓ de pagada) y gastos del mes. Las facturas se repiten cada mes hasta darlas de baja.
+- **Inicio**: restante del mes, patrimonio total (abre Patrimonio), tres indicadores y desglose por bloque y por categoría (color e icono) en tarjetas agrupadas. Sin presupuestos.
+- **Mes**: subpestañas **Gastos | Facturas | Ingresos**. Facturas con ✓ de pagada; se repiten cada mes hasta darlas de baja.
 - **Gasto**: alta rápida con calculadora (`+ − × ÷`), categoría y fecha.
 - **Patrimonio** (subpestañas **Ahorro** | **Inversión**):
   - **Ahorro**: metas con objetivo, aportación mínima mensual, progreso y meses restantes.
   - **Inversión**: activos con lo aportado, valor actual y ganancia/pérdida. Cada aportación puede llevar las **unidades** exactas (participaciones del bróker) o el **precio de compra** por unidad (histórico y precio medio). El monto inicial puede llevar **unidades iniciales**. Con un **ticker** (p. ej. `NVDA`) el valor se calcula con el precio de mercado, que se actualiza al abrir la app.
 - **Deudas**: saldo, cuota, interés, tabla de amortización y fecha de fin.
-- **Totales** (pestaña con dos subpestañas): **Anual** = gráfico ancho por mes (al tocar, resumen y acceso al mes) y una tarjeta por mes; **Total** = patrimonio total (ahorros + inversiones + cuenta del banco), gráfico por año y una tarjeta por año. El gráfico de patrimonio es a coste, sin cotizaciones antiguas.
+- **Totales** (pestaña con dos subpestañas): **Anual** = gráfico ancho por mes (al tocar, resumen y acceso al mes) y meses agrupados; **Total** = patrimonio total (ahorros + inversiones + cuenta del banco), gráfico por año y años agrupados. El gráfico de patrimonio es a coste, sin cotizaciones antiguas.
 - **Ajustes** (engranaje del encabezado): tarjetas por sección. Tema (Sistema / Claro / Oscuro), paleta de color, moneda, saldo del banco, categorías (color e icono), facturas recurrentes (editar/reactivar).
 - El botón **+** depende de la pestaña: gasto en Inicio y Mes; aportar o crear en Patrimonio y Deudas. En Totales no aparece.
 - **Exportar**: copia de seguridad (JSON) y movimientos (CSV para Excel).

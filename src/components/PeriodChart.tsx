@@ -1,11 +1,13 @@
-import { useEffect, useRef, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Text } from 'react-native-paper';
+import { Button, Dialog, IconButton, Portal, Text } from 'react-native-paper';
 import { CHART_PATRIMONIO } from '@/src/lib/categoryStyle';
 import { CHART_HEIGHT, axisMax, barHeight } from '@/src/lib/charts';
+import { SPACE } from '@/src/lib/layout';
 import { formatMoney, formatSignedMoney } from '@/src/lib/money';
 import { useAppTheme } from '@/src/theme';
 import { SignedFigure, tapContent } from '@/src/components/cards';
+import { useMeasuredSingleColumn } from '@/src/components/useLayout';
 import { tabularNums } from '@/src/typography';
 
 export type ChartSeries = {
@@ -54,17 +56,22 @@ export function PeriodChart({
   note?: string;
 }) {
   const { colors } = useAppTheme();
+  const { single, onLayout } = useMeasuredSingleColumn();
+  const [info, setInfo] = useState(false);
   const point = points.find((p) => p.id === selected) ?? points[0];
   const signKey = series.find((s) => s.signed)?.key;
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const ids = points.map((p) => p.id).join('|');
+  const scrollToSelected = () => {
+    const i = points.findIndex((p) => p.id === (selected ?? points[0]?.id));
+    if (i < 0) return;
+    scrollRef.current?.scrollTo({ x: Math.max(0, i * 72 - 24), animated: false });
+  };
   // Cada serie escala contra su propio máximo: el patrimonio no aplasta un gasto pequeño.
   const maxOf = (key: string) => axisMax(points.map((p) => p.values[key]));
 
   useEffect(() => {
-    const i = points.findIndex((p) => p.id === (selected ?? points[0]?.id));
-    if (i < 0) return;
-    scrollRef.current?.scrollTo({ x: Math.max(0, i * 72 - 24), animated: false });
+    scrollToSelected();
   }, [selected, ids]);
 
   return (
@@ -74,27 +81,40 @@ export function PeriodChart({
           accessibilityLiveRegion="polite"
           style={[styles.summary, { backgroundColor: colors.elevation.level1, borderColor: colors.outlineVariant }]}
         >
-          <Text variant="titleMedium" allowFontScaling>{point.fullLabel}</Text>
-          {series.map((s) => {
-            const value = point.values[s.key] ?? null;
-            return (
-              <View key={s.key} style={styles.line}>
-                <Text variant="bodyMedium" allowFontScaling style={styles.flex}>{s.label}</Text>
-                {value == null ? (
-                  <Text variant="bodyMedium" allowFontScaling style={tabularNums}>—</Text>
-                ) : s.signed ? (
-                  <SignedFigure cents={value} currency={currency} />
-                ) : (
-                  <Text variant="bodyMedium" allowFontScaling style={tabularNums}>{formatMoney(value, currency)}</Text>
-                )}
-              </View>
-            );
-          })}
-          {onOpen && openLabel ? (
-            <Button mode="contained" onPress={() => onOpen(point.id)} contentStyle={tapContent} accessibilityLabel={openLabel}>
-              {openLabel}
-            </Button>
-          ) : null}
+          <View style={styles.head}>
+            <Text variant="titleMedium" allowFontScaling style={styles.flex}>{point.fullLabel}</Text>
+            {note ? (
+              <IconButton
+                icon="information-outline"
+                accessibilityLabel="Información del gráfico"
+                onPress={() => setInfo(true)}
+                size={22}
+                style={styles.iconBtn}
+              />
+            ) : null}
+            {onOpen && openLabel ? (
+              <Button mode="contained" compact onPress={() => onOpen(point.id)} contentStyle={tapContent} accessibilityLabel={openLabel}>
+                {openLabel}
+              </Button>
+            ) : null}
+          </View>
+          <View onLayout={onLayout} style={[styles.grid, single && styles.gridSingle]}>
+            {series.map((s) => {
+              const value = point.values[s.key] ?? null;
+              return (
+                <View key={s.key} style={[styles.cell, single ? styles.cellSingle : styles.cellHalf]}>
+                  <Text variant="labelMedium" allowFontScaling style={{ color: colors.onSurfaceVariant }}>{s.label}</Text>
+                  {value == null ? (
+                    <Text variant="bodyMedium" allowFontScaling style={tabularNums}>—</Text>
+                  ) : s.signed ? (
+                    <SignedFigure cents={value} currency={currency} />
+                  ) : (
+                    <Text variant="bodyMedium" allowFontScaling style={tabularNums}>{formatMoney(value, currency)}</Text>
+                  )}
+                </View>
+              );
+            })}
+          </View>
         </View>
       ) : null}
 
@@ -110,7 +130,14 @@ export function PeriodChart({
         })}
       </View>
 
-      <ScrollView ref={scrollRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+      <ScrollView
+        ref={scrollRef}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.scroll}
+        onLayout={scrollToSelected}
+        onContentSizeChange={scrollToSelected}
+      >
         <View style={styles.row}>
         {points.map((p) => {
           const on = p.id === point?.id;
@@ -147,7 +174,19 @@ export function PeriodChart({
         })}
         </View>
       </ScrollView>
-      {note ? <Text variant="bodySmall" allowFontScaling style={{ color: colors.onSurfaceVariant }}>{note}</Text> : null}
+      {note ? (
+        <Portal>
+          <Dialog visible={info} onDismiss={() => setInfo(false)}>
+            <Dialog.Title>Sobre el gráfico</Dialog.Title>
+            <Dialog.Content>
+              <Text variant="bodyMedium" allowFontScaling>{note}</Text>
+            </Dialog.Content>
+            <Dialog.Actions>
+              <Button onPress={() => setInfo(false)} contentStyle={tapContent} accessibilityLabel="Cerrar información del gráfico">Cerrar</Button>
+            </Dialog.Actions>
+          </Dialog>
+        </Portal>
+      ) : null}
     </View>
   );
 }
@@ -155,19 +194,25 @@ export function PeriodChart({
 export { CHART_PATRIMONIO };
 
 const styles = StyleSheet.create({
-  wrap: { gap: 12 },
-  summary: { borderWidth: 1, borderRadius: 14, padding: 14, gap: 8 },
-  line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 32 },
-  flex: { flex: 1 },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
-  swatch: { width: 14, height: 14, borderRadius: 4 },
+  wrap: { gap: 8, width: '100%' },
+  summary: { borderWidth: 1, borderRadius: 14, padding: SPACE.cardPad, gap: 8, width: '100%' },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 48 },
+  flex: { flex: 1, minWidth: 0 },
+  iconBtn: { margin: 0, minWidth: 48, minHeight: 48 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, width: '100%' },
+  gridSingle: { flexDirection: 'column' },
+  cell: { minWidth: 0, minHeight: 48, justifyContent: 'center', gap: 2 },
+  cellHalf: { width: '48%', flexGrow: 1, maxWidth: '100%' },
+  cellSingle: { width: '100%' },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 28 },
+  swatch: { width: 12, height: 12, borderRadius: 4 },
   scroll: { flexGrow: 1, paddingBottom: 4 },
   row: { flexDirection: 'row', flexGrow: 1, alignItems: 'flex-end', minWidth: '100%', gap: 4 },
-  col: { flex: 1, minWidth: 64, minHeight: 48, alignItems: 'center', justifyContent: 'flex-end', borderRadius: 10, paddingHorizontal: 4, paddingVertical: 6 },
+  col: { flex: 1, minWidth: 64, minHeight: 48, alignItems: 'center', justifyContent: 'flex-end', borderRadius: 10, paddingHorizontal: 4, paddingVertical: 4 },
   bars: { height: CHART_HEIGHT, flexDirection: 'row', alignItems: 'flex-end', gap: 3 },
-  bar: { width: 14, borderTopLeftRadius: 4, borderTopRightRadius: 4, borderWidth: 1 },
-  barGap: { width: 14 },
-  month: { textAlign: 'center', marginTop: 4 },
+  bar: { width: 12, borderTopLeftRadius: 4, borderTopRightRadius: 4, borderWidth: 1 },
+  barGap: { width: 12 },
+  month: { textAlign: 'center', marginTop: 2 },
   sign: { fontSize: 14, lineHeight: 18, minHeight: 18 },
 });

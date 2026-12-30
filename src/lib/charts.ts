@@ -1,6 +1,6 @@
 // Geometría de los gráficos de Totales. Puro: corre bajo `node --test`.
 
-export const CHART_HEIGHT = 132;
+export const CHART_HEIGHT = 108;
 
 /** Alto de una barra. Los valores negativos se dibujan hacia arriba (el signo va en el texto). 0 → sin barra. */
 export function barHeight(value: number, max: number, height = CHART_HEIGHT): number {

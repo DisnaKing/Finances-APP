@@ -26,7 +26,7 @@ export function AmountField(p: {
         autoCapitalize="none"
         style={tabularNums}
       />
-      <HelperText type="error" visible={!!msg}>{msg}</HelperText>
+      {msg ? <HelperText type="error">{msg}</HelperText> : null}
     </View>
   );
 }

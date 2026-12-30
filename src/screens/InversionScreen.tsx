@@ -10,8 +10,9 @@ import { ContextualFab } from '@/src/components/ContextualFab';
 import { DateField, validDate } from '@/src/components/DateField';
 import { PickTargetDialog } from '@/src/components/PickTargetDialog';
 import { UnitsField } from '@/src/components/UnitsField';
-import { CategoryBadge, EmptyState, FinCard, SignedFigure, tapContent } from '@/src/components/cards';
+import { CategoryBadge, EmptyState, ExpandToggle, GroupedCard, ListRow, SectionHeader, SignedFigure, tapContent } from '@/src/components/cards';
 import { HeroCard, HeroStat } from '@/src/components/ui';
+import { HISTORY_PREVIEW, SPACE, previewSlice } from '@/src/lib/layout';
 import { useGuard } from '@/src/components/useGuard';
 import { useKeyboardHeight } from '@/src/components/useKeyboardHeight';
 import * as q from '@/src/db/queries';
@@ -205,6 +206,7 @@ export function InversionScreen({ showFab }: { showFab: boolean }) {
   const [regs, setRegs] = useState<q.Contribution[]>([]);
   const [dlg, setDlg] = useState<Dlg>(null);
   const [askDel, setAskDel] = useState<q.Investment | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
   const seq = useRef(0);
 
   const load = useCallback(async () => {
@@ -276,10 +278,16 @@ export function InversionScreen({ showFab }: { showFab: boolean }) {
           </Text>
         </HeroCard>
 
-        <Text variant="titleMedium" allowFontScaling style={styles.title}>Activos</Text>
-        {invs.some((x) => x.ticker) && (
-          <Button icon="refresh" loading={refreshing} disabled={refreshing} onPress={refresh} contentStyle={tapContent}>Actualizar precios</Button>
-        )}
+        <SectionHeader
+          title="Activos"
+          actionIcon={invs.some((x) => x.ticker) ? 'refresh' : invs.length > 0 ? 'plus' : undefined}
+          actionLabel={invs.some((x) => x.ticker) ? 'Actualizar precios' : invs.length > 0 ? 'Añadir inversión' : undefined}
+          onAction={invs.some((x) => x.ticker) ? refresh : invs.length > 0 ? () => setDlg({ t: 'inv', inv: null }) : undefined}
+          actionDisabled={refreshing}
+          extraIcon={invs.some((x) => x.ticker) && invs.length > 0 ? 'plus' : undefined}
+          extraLabel={invs.some((x) => x.ticker) && invs.length > 0 ? 'Añadir inversión' : undefined}
+          onExtra={invs.some((x) => x.ticker) && invs.length > 0 ? () => setDlg({ t: 'inv', inv: null }) : undefined}
+        />
         {msg !== '' && <HelperText type="info">{msg}</HelperText>}
         {invs.length === 0 && (
           <EmptyState
@@ -290,50 +298,64 @@ export function InversionScreen({ showFab }: { showFab: boolean }) {
             onAction={() => setDlg({ t: 'inv', inv: null })}
           />
         )}
-        {rows.map(({ inv, value, s }) => {
-          const valued = inv.ticker ? inv.quote_cents !== null : inv.value_date !== null;
-          const summary = !valued
-            ? (inv.ticker ? `${inv.ticker} · sin precio todavía` : 'Sin valorar')
-            : `${inv.ticker ? inv.ticker + ' · ' : ''}${formatSignedMoney(s.gain, cur)} (${formatPct(s.gainPct)})`;
-          return (
-            <FinCard
-              key={inv.id}
-              title={inv.name}
-              amount={m(value)}
-              amountColor={valued ? gainColor(s.gain) : undefined}
-              leading={<CategoryBadge icon={s.gain < 0 ? 'trending-down' : s.gain > 0 ? 'trending-up' : 'minus'} color={valued && s.gain !== 0 ? gainColor(s.gain) : c.primary} />}
-              summary={summary}
-              accessibilityLabel={`${inv.name}. Valor ${m(value)}. ${summary}`}
-              onPress={() => setDlg({ t: 'detail', inv })}
-              footer={valued ? <SignedFigure cents={s.gain} currency={cur} /> : undefined}
-            />
-          );
-        })}
-        {invs.length > 0 && (
-          <Button icon="plus" onPress={() => setDlg({ t: 'inv', inv: null })} contentStyle={tapContent}>Añadir inversión</Button>
+        {rows.length > 0 && (
+          <GroupedCard>
+            {rows.map(({ inv, value, s }) => {
+              const valued = inv.ticker ? inv.quote_cents !== null : inv.value_date !== null;
+              const summary = !valued
+                ? (inv.ticker ? `${inv.ticker} · sin precio todavía` : 'Sin valorar')
+                : inv.ticker ?? undefined;
+              return (
+                <ListRow
+                  key={inv.id}
+                  title={inv.name}
+                  subtitle={summary}
+                  amount={m(value)}
+                  amountColor={valued ? gainColor(s.gain) : undefined}
+                  leading={<CategoryBadge icon={s.gain < 0 ? 'trending-down' : s.gain > 0 ? 'trending-up' : 'minus'} color={valued && s.gain !== 0 ? gainColor(s.gain) : c.primary} />}
+                  footer={valued ? <SignedFigure cents={s.gain} currency={cur} /> : undefined}
+                  accessibilityLabel={`${inv.name}. Valor ${m(value)}. ${summary ?? ''}${valued ? ` ${formatSignedMoney(s.gain, cur)} (${formatPct(s.gainPct)})` : ''}`}
+                  onPress={() => setDlg({ t: 'detail', inv })}
+                />
+              );
+            })}
+          </GroupedCard>
         )}
 
-        <Text variant="titleMedium" allowFontScaling style={styles.title}>Registro</Text>
+        <SectionHeader title="Registro" />
         {regs.length === 0 && (
           <Text variant="bodyMedium" allowFontScaling style={{ color: c.onSurfaceVariant }}>Sin aportaciones todavía.</Text>
         )}
-        {regs.map((r) => {
-          const u = contribUnits(r);
-          const summary = formatDate(r.date) + (r.price != null ? ` · a ${m(r.price)}` : '') + (u !== null ? ` · ${formatUnits(u)} uds` : '');
-          return (
-            <FinCard
-              key={r.id}
-              title={r.target_name ?? 'Inversión borrada'}
-              amount={m(r.amount)}
-              summary={summary}
-              accessibilityLabel={`Aportación a ${r.target_name ?? 'inversión borrada'}, ${m(r.amount)}, ${summary}`}
-              onPress={() => {
-                const inv = invs.find((x) => x.id === r.target_id);
-                setDlg({ t: 'contrib', targetId: r.target_id, title: inv?.name ?? 'Inversión borrada', defaultAmount: inv?.monthly ?? 0, c: r });
-              }}
-            />
-          );
-        })}
+        {regs.length > 0 && (
+          <>
+            <GroupedCard>
+              {previewSlice(regs, showHistory, HISTORY_PREVIEW).map((r) => {
+                const u = contribUnits(r);
+                const summary = formatDate(r.date) + (r.price != null ? ` · a ${m(r.price)}` : '') + (u !== null ? ` · ${formatUnits(u)} uds` : '');
+                return (
+                  <ListRow
+                    key={r.id}
+                    title={r.target_name ?? 'Inversión borrada'}
+                    subtitle={summary}
+                    amount={m(r.amount)}
+                    accessibilityLabel={`Aportación a ${r.target_name ?? 'inversión borrada'}, ${m(r.amount)}, ${summary}`}
+                    onPress={() => {
+                      const inv = invs.find((x) => x.id === r.target_id);
+                      setDlg({ t: 'contrib', targetId: r.target_id, title: inv?.name ?? 'Inversión borrada', defaultAmount: inv?.monthly ?? 0, c: r });
+                    }}
+                  />
+                );
+              })}
+            </GroupedCard>
+            {regs.length > HISTORY_PREVIEW ? (
+              <ExpandToggle
+                expanded={showHistory}
+                onPress={() => setShowHistory((v) => !v)}
+                label={showHistory ? 'Ocultar historial' : `Ver historial (${regs.length})`}
+              />
+            ) : null}
+          </>
+        )}
       </ScrollView>
 
       <Portal>
@@ -400,9 +422,9 @@ export function InversionScreen({ showFab }: { showFab: boolean }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  scroll: { flex: 1, marginBottom: 80 },
-  content: { padding: 16, paddingBottom: 24 },
-  title: { marginTop: 24 },
+  scroll: { flex: 1 },
+  content: { padding: SPACE.screen, paddingBottom: SPACE.fabClearance },
+  title: { marginTop: SPACE.sectionTop },
   gap: { marginTop: 8 },
   between: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   empty: { alignItems: 'center', paddingVertical: 8 },

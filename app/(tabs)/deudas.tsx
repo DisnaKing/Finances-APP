@@ -8,8 +8,9 @@ import { ConfirmDialog } from '@/src/components/ConfirmDialog';
 import { ContribDialog } from '@/src/components/ContribDialog';
 import { ContextualFab } from '@/src/components/ContextualFab';
 import { PickTargetDialog } from '@/src/components/PickTargetDialog';
-import { CategoryBadge, EmptyState, FinCard, tapContent } from '@/src/components/cards';
+import { CategoryBadge, EmptyState, ExpandToggle, GroupedCard, ListRow, SectionHeader, tapContent } from '@/src/components/cards';
 import { Bar, HeroCard, HeroStat } from '@/src/components/ui';
+import { HISTORY_PREVIEW, SPACE, previewSlice } from '@/src/lib/layout';
 import { DateField, validDate } from '@/src/components/DateField';
 import { fabIntent, pickOrSingle } from '@/src/lib/nav';
 import { useGuard } from '@/src/components/useGuard';
@@ -78,11 +79,13 @@ function DebtDialog(p: {
           <TextInput mode="outlined" dense label="Nombre" value={name} onChangeText={setName} />
           <AmountField label="Deuda inicial" value={principal} onChange={setPrincipal} error={errP} />
           <AmountField label="Pago mínimo mensual" value={min} onChange={setMin} error={errM} />
-          <HelperText type="error" visible={lowMin}>
-            El pago mínimo no cubre los intereses mensuales ({formatMoney(interest, p.cur)}): la deuda no bajaría.
-          </HelperText>
+          {lowMin ? (
+            <HelperText type="error">
+              El pago mínimo no cubre los intereses mensuales ({formatMoney(interest, p.cur)}): la deuda no bajaría.
+            </HelperText>
+          ) : null}
           <TextInput mode="outlined" dense label="Interés anual (%)" value={rate} onChangeText={setRate} error={!!errR} keyboardType="decimal-pad" autoCorrect={false} />
-          <HelperText type="error" visible={!!errR}>{errR}</HelperText>
+          {errR ? <HelperText type="error">{errR}</HelperText> : null}
           <DateField label="Fecha de inicio" chips={false} value={start} onChange={setStart} />
         </ScrollView>
       </Dialog.ScrollArea>
@@ -196,6 +199,8 @@ export default function Deudas() {
   const [regs, setRegs] = useState<q.Contribution[]>([]);
   const [dlg, setDlg] = useState<Dlg>(null);
   const [askDel, setAskDel] = useState<q.Debt | null>(null);
+  const [showSettled, setShowSettled] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const seq = useRef(0);
 
   const load = useCallback(async () => {
@@ -227,6 +232,9 @@ export default function Deudas() {
     : `Libre de deudas en ${monthName(sum.freeMonth)}`;
 
   const openDebts = debts.filter((d) => (stats.get(d.id)?.s.currentBalance ?? 0) > 0);
+  const settledDebts = debts.filter((d) => (stats.get(d.id)?.s.currentBalance ?? 0) <= 0);
+  const activeOrder = sum.order.filter((id) => (stats.get(id)?.s.currentBalance ?? 0) > 0);
+  const settledOrder = sum.order.filter((id) => (stats.get(id)?.s.currentBalance ?? 0) <= 0);
   const intent = fabIntent(debts.length, openDebts.length);
   const openPay = (d: q.Debt) => {
     const bal = stats.get(d.id)?.s.currentBalance ?? 0;
@@ -260,7 +268,6 @@ export default function Deudas() {
           </HeroCard>
         )}
 
-        <Text variant="titleMedium" allowFontScaling style={styles.title}>Deudas</Text>
         {debts.length === 0 && (
           <EmptyState
             icon="credit-card-outline"
@@ -270,42 +277,91 @@ export default function Deudas() {
             onAction={() => setDlg({ t: 'debt', debt: null })}
           />
         )}
-        {sum.order.map((id) => {
-          const { d, s } = stats.get(id)!;
-          const status = s.currentBalance <= 0 ? 'Liquidada' : s.monthsLeft === null ? 'No baja con el mínimo' : `${s.monthsLeft} ${s.monthsLeft === 1 ? 'mes restante' : 'meses restantes'}`;
-          return (
-            <FinCard
-              key={id}
-              title={d.name}
-              amount={m(s.currentBalance)}
-              leading={<CategoryBadge icon="credit-card-outline" color={s.currentBalance <= 0 ? c.primary : c.negative} />}
-              summary={status}
-              accessibilityLabel={`${d.name}. Saldo ${m(s.currentBalance)}. ${status}. ${formatPct(s.paidPct, false)} pagado`}
-              onPress={() => setDlg({ t: 'detail', debt: d })}
-            />
-          );
-        })}
         {debts.length > 0 && (
-          <Button icon="plus" onPress={() => setDlg({ t: 'debt', debt: null })} contentStyle={tapContent}>Añadir deuda</Button>
+          <SectionHeader
+            title={activeOrder.length > 0 ? 'Activas' : ''}
+            actionIcon="plus"
+            actionLabel="Añadir deuda"
+            onAction={() => setDlg({ t: 'debt', debt: null })}
+          />
+        )}
+        {activeOrder.length > 0 && (
+          <GroupedCard>
+            {activeOrder.map((id) => {
+              const { d, s } = stats.get(id)!;
+              const status = s.monthsLeft === null ? 'No baja con el mínimo' : `${s.monthsLeft} ${s.monthsLeft === 1 ? 'mes restante' : 'meses restantes'}`;
+              return (
+                <ListRow
+                  key={id}
+                  title={d.name}
+                  subtitle={status}
+                  amount={m(s.currentBalance)}
+                  leading={<CategoryBadge icon="credit-card-outline" color={c.negative} />}
+                  accessibilityLabel={`${d.name}. Saldo ${m(s.currentBalance)}. ${status}. ${formatPct(s.paidPct, false)} pagado`}
+                  onPress={() => setDlg({ t: 'detail', debt: d })}
+                />
+              );
+            })}
+          </GroupedCard>
+        )}
+        {settledDebts.length > 0 && (
+          <>
+            <ExpandToggle
+              expanded={showSettled}
+              onPress={() => setShowSettled((v) => !v)}
+              label={showSettled ? 'Ocultar liquidadas' : `Ver liquidadas (${settledOrder.length})`}
+            />
+            {showSettled ? (
+              <GroupedCard>
+                {settledOrder.map((id) => {
+                  const { d, s } = stats.get(id)!;
+                  return (
+                    <ListRow
+                      key={id}
+                      title={d.name}
+                      subtitle="Liquidada"
+                      amount={m(s.currentBalance)}
+                      leading={<CategoryBadge icon="credit-card-outline" color={c.primary} />}
+                      accessibilityLabel={`${d.name}. Saldo ${m(s.currentBalance)}. Liquidada. ${formatPct(s.paidPct, false)} pagado`}
+                      onPress={() => setDlg({ t: 'detail', debt: d })}
+                    />
+                  );
+                })}
+              </GroupedCard>
+            ) : null}
+          </>
         )}
 
-        <Text variant="titleMedium" allowFontScaling style={styles.title}>Registro</Text>
+        <SectionHeader title="Registro" />
         {regs.length === 0 && (
           <Text variant="bodyMedium" allowFontScaling style={{ color: c.onSurfaceVariant }}>Sin pagos todavía.</Text>
         )}
-        {regs.map((r) => (
-          <FinCard
-            key={r.id}
-            title={r.target_name ?? 'Deuda borrada'}
-            amount={m(r.amount)}
-            summary={formatDate(r.date)}
-            accessibilityLabel={`Pago de ${r.target_name ?? 'deuda borrada'}, ${m(r.amount)}, ${formatDate(r.date)}`}
-            onPress={() => {
-              const debt = debts.find((x) => x.id === r.target_id);
-              setDlg({ t: 'contrib', targetId: r.target_id, title: debt?.name ?? 'Deuda borrada', defaultAmount: debt?.min_payment ?? 0, c: r });
-            }}
-          />
-        ))}
+        {regs.length > 0 && (
+          <>
+            <GroupedCard>
+              {previewSlice(regs, showHistory, HISTORY_PREVIEW).map((r) => (
+                <ListRow
+                  key={r.id}
+                  title={r.target_name ?? 'Deuda borrada'}
+                  subtitle={formatDate(r.date)}
+                  amount={m(r.amount)}
+                  accessibilityLabel={`Pago de ${r.target_name ?? 'deuda borrada'}, ${m(r.amount)}, ${formatDate(r.date)}`}
+                  onPress={() => {
+                    const debt = debts.find((x) => x.id === r.target_id);
+                    setDlg({ t: 'contrib', targetId: r.target_id, title: debt?.name ?? 'Deuda borrada', defaultAmount: debt?.min_payment ?? 0, c: r });
+                  }}
+                />
+              ))}
+            </GroupedCard>
+            {regs.length > HISTORY_PREVIEW ? (
+              <ExpandToggle
+                expanded={showHistory}
+                onPress={() => setShowHistory((v) => !v)}
+                label={showHistory ? 'Ocultar historial' : `Ver historial (${regs.length})`}
+              />
+            ) : null}
+          </>
+        )}
       </ScrollView>
 
       <Portal>
@@ -362,9 +418,9 @@ export default function Deudas() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  scroll: { flex: 1, marginBottom: 80 },
-  content: { padding: 16, paddingBottom: 24 },
-  title: { marginTop: 24 },
+  scroll: { flex: 1 },
+  content: { padding: SPACE.screen, paddingBottom: SPACE.fabClearance },
+  title: { marginTop: SPACE.sectionTop },
   between: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   end: { alignItems: 'flex-end' },
   free: { marginTop: 8 },

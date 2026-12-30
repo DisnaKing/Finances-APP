@@ -22,7 +22,7 @@ import { NOT_BUDGET, parseWorkbook, validateBackup } from '@/src/lib/importXlsx'
 import { backupName, toCsv } from '@/src/lib/export';
 import { centsToInput, formatMoney, parseAmount } from '@/src/lib/money';
 import { monthName, today } from '@/src/lib/month';
-import { useAppTheme } from '@/src/theme';
+import { SPACE, useAppTheme } from '@/src/theme';
 import { tabularNums } from '@/src/typography';
 
 type Bill = Awaited<ReturnType<typeof q.listAllBills>>[number];
@@ -89,7 +89,7 @@ function CategoryDialog(p: { cat: q.Category | null; names: string[]; count: num
         <Dialog.ScrollArea>
           <ScrollView keyboardShouldPersistTaps="handled">
             <TextInput mode="outlined" dense label="Nombre" value={name} error={!!err} onChangeText={(t) => { setName(t); setDbErr(''); }} />
-            <HelperText type="error" visible={!!err}>{err}</HelperText>
+            {err ? <HelperText type="error">{err}</HelperText> : null}
             <CategoryPicker color={color} icon={icon} onColor={setColor} onIcon={setIcon} />
             {cat && <HelperText type="info">Los cambios se aplican a todos los meses.</HelperText>}
           </ScrollView>
@@ -162,6 +162,8 @@ export default function Ajustes() {
   const [impErr, setImpErr] = useState('');
   const [impOk, setImpOk] = useState('');
   const [pending, setPending] = useState<Pending | null>(null);
+  const [catsOpen, setCatsOpen] = useState(false);
+  const [billsOpen, setBillsOpen] = useState(false);
   const [busy, run] = useGuard();
   const seq = useRef(0);
 
@@ -312,20 +314,24 @@ export default function Ajustes() {
         <SettingsCard icon="palette" title="Apariencia">
           <ThemeSelector />
           <PaletteSelector />
-          <HelperText type="info" visible>Sistema sigue el tema del dispositivo. El tema y la paleta se aplican al momento.</HelperText>
         </SettingsCard>
 
         <SettingsCard icon="cog" title="General">
-          <HelperText type="error" visible={loadErr}>No se pudieron cargar los ajustes.</HelperText>
+          {loadErr ? <HelperText type="error">No se pudieron cargar los ajustes.</HelperText> : null}
           <TextInput mode="outlined" dense label="Moneda" value={cur} onChangeText={(t) => edit(() => setCur(t))} error={!!curErr} maxLength={4} autoCorrect={false} />
-          <HelperText type="error" visible={!!curErr}>{curErr}</HelperText>
+          {curErr ? <HelperText type="error">{curErr}</HelperText> : null}
           <AmountField label="Saldo actual del banco" value={bank} onChange={(t) => edit(() => setBank(t))} error={bankErr} signed />
-          <HelperText type="info">Escribe el saldo que tienes hoy en el banco. A partir de ahora se actualizará solo con tus movimientos.</HelperText>
           <Button mode="contained" onPress={saveGeneral} disabled={busy || !loaded || !!curErr || bankN === null} contentStyle={tapContent}>Guardar</Button>
-          {saved && <HelperText type="info" visible>Guardado.</HelperText>}
+          {saved ? <HelperText type="info">Guardado.</HelperText> : null}
         </SettingsCard>
 
-        <SettingsCard icon="tag-outline" title="Categorías de gasto">
+        <SettingsCard
+          icon="tag-outline"
+          title="Categorías de gasto"
+          collapsed={!catsOpen}
+          onToggle={() => setCatsOpen((v) => !v)}
+          summary={`${cats.length} ${cats.length === 1 ? 'categoría' : 'categorías'}`}
+        >
           {cats.map((x) => {
             const look = categoryAppearance(x);
             return (
@@ -344,7 +350,13 @@ export default function Ajustes() {
           <Button icon="plus" onPress={() => setDlg({ t: 'cat', cat: null })} contentStyle={tapContent}>Añadir categoría</Button>
         </SettingsCard>
 
-        <SettingsCard icon="receipt" title="Facturas recurrentes">
+        <SettingsCard
+          icon="receipt"
+          title="Facturas recurrentes"
+          collapsed={!billsOpen}
+          onToggle={() => setBillsOpen((v) => !v)}
+          summary={bills.length === 0 ? 'Ninguna' : `${bills.length} ${bills.length === 1 ? 'factura' : 'facturas'}`}
+        >
           {bills.length === 0 && <Text variant="bodyMedium" allowFontScaling>Aún no hay facturas. Se crean desde la pestaña Mes.</Text>}
           {bills.map((b) => (
             <Pressable
@@ -375,17 +387,14 @@ export default function Ajustes() {
           ))}
         </SettingsCard>
 
-        <SettingsCard icon="download" title="Exportar">
+        <SettingsCard icon="swap-vertical" title="Exportar e importar">
           <Button mode="outlined" icon="download" disabled={busy} onPress={() => exportAs('json')} contentStyle={tapContent}>Copia de seguridad (JSON)</Button>
           <Button mode="outlined" icon="table" disabled={busy} onPress={() => exportAs('csv')} contentStyle={tapContent}>Movimientos (CSV)</Button>
-          <HelperText type="error" visible={expErr !== ''}>{expErr}</HelperText>
-        </SettingsCard>
-
-        <SettingsCard icon="backup-restore" title="Importar">
+          {expErr !== '' ? <HelperText type="error">{expErr}</HelperText> : null}
           <Button mode="outlined" icon="file-excel" disabled={busy} accessibilityLabel="Importar Excel" onPress={pickExcel} contentStyle={tapContent}>Importar Excel (.xlsx)</Button>
           <Button mode="outlined" icon="backup-restore" disabled={busy} accessibilityLabel="Restaurar copia de seguridad" onPress={pickBackup} contentStyle={tapContent}>Restaurar copia (JSON)</Button>
-          <HelperText type="error" visible={impErr !== ''}>{impErr}</HelperText>
-          <HelperText type="info" visible={impOk !== ''}>{impOk}</HelperText>
+          {impErr !== '' ? <HelperText type="error">{impErr}</HelperText> : null}
+          {impOk !== '' ? <HelperText type="info">{impOk}</HelperText> : null}
         </SettingsCard>
       </ScrollView>
 
@@ -419,7 +428,7 @@ export default function Ajustes() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { padding: 16, paddingBottom: 32, gap: 12 },
+  content: { padding: SPACE.screen, paddingBottom: SPACE.scrollBottom, gap: SPACE.cardGap },
   sec: { marginTop: 12 },
   catRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingVertical: 6 },
   grow: { flex: 1, minWidth: 0 },

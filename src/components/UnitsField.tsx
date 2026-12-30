@@ -22,7 +22,7 @@ export function UnitsField(p: { label: string; value: string; onChange: (v: stri
         autoCapitalize="none"
         style={tabularNums}
       />
-      <HelperText type="error" visible={!!msg}>{msg}</HelperText>
+      {msg ? <HelperText type="error">{msg}</HelperText> : null}
     </View>
   );
 }

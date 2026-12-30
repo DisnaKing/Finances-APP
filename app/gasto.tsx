@@ -14,6 +14,7 @@ import { useFigureStyle } from '@/src/components/ui';
 import { categoryAppearance } from '@/src/lib/categoryStyle';
 import { inkOn } from '@/src/lib/contrast';
 import { centsToInput, formatMoney, insertAt, parseAmount } from '@/src/lib/money';
+import { PRIMARY_CATEGORIES } from '@/src/lib/layout';
 import { monthOf, today } from '@/src/lib/month';
 import { useAppTheme } from '@/src/theme';
 import { tabularNums } from '@/src/typography';
@@ -45,6 +46,7 @@ export default function Gasto() {
   // Fecha por defecto: hoy si cae en el mes seleccionado, si no el día 1 de ese mes.
   const [date, setDate] = useState(() => (monthOf(today()) === month ? today() : `${month}-01`));
   const [askDelete, setAskDelete] = useState(false);
+  const [moreCats, setMoreCats] = useState(false);
   const [busy, run] = useGuard();
   // Operadores: cursor/selección actuales del campo Importe y selección forzada tras insertar (se limpia al aplicarse).
   const amountRef = useRef<{ focus(): void }>(null);
@@ -154,39 +156,64 @@ export default function Gasto() {
 
         <Text variant="labelLarge" allowFontScaling style={styles.label}>Categoría</Text>
         <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Categoría del gasto">
-          {cats.map((k) => {
-            const selected = catId === k.id;
-            const look = categoryAppearance(k);
-            const ink = inkOn(look.color);
+          {(() => {
+            const selected = cats.find((k) => k.id === catId);
+            const primary = cats.slice(0, PRIMARY_CATEGORIES);
+            const shown = moreCats
+              ? cats
+              : selected && !primary.some((k) => k.id === selected.id)
+                ? [...primary, selected]
+                : primary;
             return (
-              <Pressable
-                key={k.id}
-                accessibilityRole="radio"
-                accessibilityLabel={k.name}
-                accessibilityState={{ selected, checked: selected }}
-                onPress={() => setCatId(selected ? null : k.id)}
-                style={[
-                  styles.chip,
-                  {
-                    borderColor: look.color,
-                    backgroundColor: selected ? look.color : c.elevation.level1,
-                  },
-                ]}
-              >
-                <MaterialCommunityIcons name={look.icon as IconName} size={20} color={selected ? ink : look.color} />
-                <Text allowFontScaling variant="labelLarge" style={{ color: selected ? ink : c.onSurface }}>{k.name}</Text>
-              </Pressable>
+              <>
+                {shown.map((k) => {
+                  const on = catId === k.id;
+                  const look = categoryAppearance(k);
+                  const ink = inkOn(look.color);
+                  return (
+                    <Pressable
+                      key={k.id}
+                      accessibilityRole="radio"
+                      accessibilityLabel={k.name}
+                      accessibilityState={{ selected: on, checked: on }}
+                      onPress={() => setCatId(on ? null : k.id)}
+                      style={[
+                        styles.chip,
+                        {
+                          borderColor: look.color,
+                          backgroundColor: on ? look.color : c.elevation.level1,
+                        },
+                      ]}
+                    >
+                      <MaterialCommunityIcons name={look.icon as IconName} size={20} color={on ? ink : look.color} />
+                      <Text allowFontScaling variant="labelLarge" style={{ color: on ? ink : c.onSurface }}>{k.name}</Text>
+                    </Pressable>
+                  );
+                })}
+                {cats.length > PRIMARY_CATEGORIES ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={moreCats ? 'Ver menos categorías' : 'Más categorías'}
+                    accessibilityState={{ expanded: moreCats }}
+                    onPress={() => setMoreCats((v) => !v)}
+                    style={[styles.chip, { borderColor: c.outline, backgroundColor: c.elevation.level1 }]}
+                  >
+                    <MaterialCommunityIcons name={moreCats ? 'chevron-up' : 'dots-horizontal'} size={20} color={c.onSurface} />
+                    <Text allowFontScaling variant="labelLarge" style={{ color: c.onSurface }}>{moreCats ? 'Menos' : 'Más'}</Text>
+                  </Pressable>
+                ) : null}
+              </>
             );
-          })}
+          })()}
         </View>
 
         <TextInput mode="outlined" label="Concepto (opcional)" value={concept} onChangeText={setConcept} style={styles.label} />
 
-        <DateField value={date} onChange={setDate} />
+        <DateField value={date} onChange={setDate} compact />
 
         <Button mode="contained" onPress={save} disabled={!canSave} style={styles.label} contentStyle={tapContent}>Guardar</Button>
         {editId !== null && (
-          <Button textColor={c.error} onPress={() => setAskDelete(true)} disabled={busy} style={styles.label}>Borrar</Button>
+          <Button textColor={c.error} onPress={() => setAskDelete(true)} disabled={busy} style={styles.label} contentStyle={tapContent}>Borrar</Button>
         )}
       </ScrollView>
 
@@ -213,9 +240,9 @@ const styles = StyleSheet.create({
   ops: { flexDirection: 'row', marginTop: 8, gap: 6 },
   op: { flex: 1, minWidth: 48, minHeight: 48, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   opLabel: { fontSize: 22, lineHeight: 28 },
-  result: { marginTop: 8, textAlign: 'center' },
-  label: { marginTop: 16 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  result: { marginTop: 6, textAlign: 'center' },
+  label: { marginTop: 10 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
   chip: {
     minHeight: 48,
     minWidth: 48,

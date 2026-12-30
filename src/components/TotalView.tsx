@@ -4,9 +4,11 @@ import { Button, Card, Dialog, HelperText, Portal, Text } from 'react-native-pap
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { AmountField } from '@/src/components/AmountField';
-import { EmptyState, FinCard, tapContent } from '@/src/components/cards';
+import { EmptyState, GroupedCard, ListRow, SectionHeader, tapContent } from '@/src/components/cards';
 import { PeriodChart, type ChartPoint, type ChartSeries } from '@/src/components/PeriodChart';
 import { FitText, HeroCard, HeroStat, useFigureStyle } from '@/src/components/ui';
+import { SPACE } from '@/src/lib/layout';
+import { useSingleColumn } from '@/src/components/useLayout';
 import { useGuard } from '@/src/components/useGuard';
 import { useKeyboardHeight } from '@/src/components/useKeyboardHeight';
 import * as q from '@/src/db/queries';
@@ -73,6 +75,7 @@ export function TotalView() {
   const db = useSQLiteContext();
   const c = useAppTheme().colors;
   const figure = useFigureStyle();
+  const single = useSingleColumn();
   const [cur, setCur] = useState('€');
   const [years, setYears] = useState<YearRow[] | null>(null);
   const [savings, setSavings] = useState(0);
@@ -155,10 +158,12 @@ export function TotalView() {
         {years !== null && (
           <>
             <HeroCard>
-              <Text variant="labelMedium" allowFontScaling style={{ color: c.onHeroMuted }}>Patrimonio total</Text>
-              <FitText size={32} style={[figure, { color: toneColor(patrimonio, c, true) }]}>
-                {formatSignedMoney(patrimonio, cur)}
-              </FitText>
+              <View style={styles.heroHead}>
+                <Text variant="labelMedium" allowFontScaling style={{ color: c.onHeroMuted }}>Patrimonio total</Text>
+                <FitText size={26} style={[figure, { color: toneColor(patrimonio, c, true) }]}>
+                  {formatSignedMoney(patrimonio, cur)}
+                </FitText>
+              </View>
               <View style={styles.breakdown}>
                 <HeroStat label="Ahorros" value={m(savings)} />
                 <HeroStat label="Inversiones" value={m(investments)} end />
@@ -166,10 +171,7 @@ export function TotalView() {
               <View style={styles.bankRow}>
                 <View style={styles.bankText}>
                   <Text variant="labelMedium" allowFontScaling style={{ color: c.onHeroMuted }}>Cuenta del banco</Text>
-                  <FitText size={24} style={[figure, { color: bank < 0 ? c.heroError : c.onHero }]}>{formatSignedMoney(bank, cur)}</FitText>
-                  <Text variant="bodySmall" allowFontScaling style={{ color: c.onHeroMuted }}>
-                    Se actualiza automáticamente con los movimientos
-                  </Text>
+                  <FitText size={20} style={[figure, { color: bank < 0 ? c.heroError : c.onHero }]}>{formatSignedMoney(bank, cur)}</FitText>
                 </View>
                 <Button
                   compact
@@ -194,24 +196,24 @@ export function TotalView() {
             )}
             {years.length > 0 && (
               <>
-                <View style={[styles.grid, styles.section]}>
+                <View style={[styles.grid, styles.section, single && styles.gridSingle]}>
                   {cards.map((k) => (
-                    <Card key={k.label} mode="outlined" style={[styles.card, { backgroundColor: c.elevation.level1, borderColor: c.outlineVariant }]}>
+                    <Card key={k.label} mode="outlined" style={[styles.card, single && styles.cardSingle, { backgroundColor: c.elevation.level1, borderColor: c.outlineVariant }]}>
                       <Card.Content>
                         <Text variant="labelMedium" allowFontScaling style={{ color: c.onSurfaceVariant }}>{k.label}</Text>
-                        <FitText size={22} style={figure}>{m(k.value)}</FitText>
+                        <FitText size={18} style={figure}>{m(k.value)}</FitText>
                       </Card.Content>
                     </Card>
                   ))}
-                  <HeroCard style={styles.card}>
+                  <HeroCard style={[styles.card, single && styles.cardSingle]}>
                     <Text variant="labelMedium" allowFontScaling style={{ color: c.onHeroMuted }}>Restante</Text>
-                    <FitText size={22} style={[figure, { color: toneColor(total.remaining, c, true) }]}>
+                    <FitText size={18} style={[figure, { color: toneColor(total.remaining, c, true) }]}>
                       {formatSignedMoney(total.remaining, cur)}
                     </FitText>
                   </HeroCard>
                 </View>
 
-                <Text variant="titleMedium" allowFontScaling style={styles.title}>Evolución</Text>
+                <SectionHeader title="Evolución" />
                 <PeriodChart
                   points={points}
                   series={series}
@@ -221,23 +223,25 @@ export function TotalView() {
                   note="Cada serie tiene su propia escala. El patrimonio del gráfico es a coste y puede diferir del patrimonio total de arriba, que usa el precio de hoy."
                 />
 
-                <Text variant="titleMedium" allowFontScaling style={styles.title}>Por año</Text>
-                {years.map((y) => (
-                  <FinCard
-                    key={y.year}
-                    title={String(y.year)}
-                    amount={formatSignedMoney(y.t.remaining, cur)}
-                    amountColor={toneColor(y.t.remaining, c)}
-                    summary={`Ingresos ${m(y.t.income)} · Gastado ${m(y.t.spent)}`}
-                    accessibilityLabel={`Año ${y.year}. Restante ${formatSignedMoney(y.t.remaining, cur)}. Ingresos ${m(y.t.income)}. Gastado ${m(y.t.spent)}.`}
+                <SectionHeader title="Por año" />
+                <GroupedCard>
+                  {years.map((y) => (
+                    <ListRow
+                      key={y.year}
+                      title={String(y.year)}
+                      subtitle={`Ingresos ${m(y.t.income)} · Gastado ${m(y.t.spent)}`}
+                      amount={formatSignedMoney(y.t.remaining, cur)}
+                      amountColor={toneColor(y.t.remaining, c)}
+                      accessibilityLabel={`Año ${y.year}. Restante ${formatSignedMoney(y.t.remaining, cur)}. Ingresos ${m(y.t.income)}. Gastado ${m(y.t.spent)}.`}
+                    />
+                  ))}
+                  <ListRow
+                    title="Total"
+                    subtitle={`Ingresos ${m(total.income)} · Gastado ${m(total.spent)}`}
+                    amount={formatSignedMoney(total.remaining, cur)}
+                    amountColor={toneColor(total.remaining, c)}
                   />
-                ))}
-                <FinCard
-                  title="Total"
-                  amount={formatSignedMoney(total.remaining, cur)}
-                  amountColor={toneColor(total.remaining, c)}
-                  summary={`Ingresos ${m(total.income)} · Gastado ${m(total.spent)}`}
-                />
+                </GroupedCard>
               </>
             )}
           </>
@@ -260,12 +264,15 @@ export function TotalView() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { padding: 16, paddingBottom: 32 },
+  content: { padding: SPACE.screen, paddingBottom: SPACE.scrollBottom },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  gridSingle: { flexDirection: 'column' },
   card: { flexBasis: '48%', flexGrow: 1 },
-  title: { marginTop: 24, marginBottom: 8 },
-  section: { marginTop: 16 },
-  breakdown: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, marginTop: 16 },
-  bankRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8, marginTop: 12 },
+  cardSingle: { flexBasis: '100%' },
+  title: { marginTop: SPACE.sectionTop, marginBottom: 8 },
+  section: { marginTop: SPACE.cardGap },
+  heroHead: { gap: 2 },
+  breakdown: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, marginTop: 8 },
+  bankRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8 },
   bankText: { flex: 1 },
 });

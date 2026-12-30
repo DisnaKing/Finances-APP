@@ -9,8 +9,9 @@ import { ConfirmDialog } from '@/src/components/ConfirmDialog';
 import { ContribDialog } from '@/src/components/ContribDialog';
 import { ContextualFab } from '@/src/components/ContextualFab';
 import { PickTargetDialog } from '@/src/components/PickTargetDialog';
-import { CategoryBadge, EmptyState, FinCard, tapContent } from '@/src/components/cards';
+import { CategoryBadge, EmptyState, ExpandToggle, GroupedCard, ListRow, SectionHeader, tapContent } from '@/src/components/cards';
 import { Bar, HeroCard, HeroStat } from '@/src/components/ui';
+import { HISTORY_PREVIEW, SPACE, previewSlice } from '@/src/lib/layout';
 import { useAppTheme } from '@/src/theme';
 import { useGuard } from '@/src/components/useGuard';
 import { useKeyboardHeight } from '@/src/components/useKeyboardHeight';
@@ -173,6 +174,7 @@ export function AhorroScreen({ showFab }: { showFab: boolean }) {
   const [regs, setRegs] = useState<q.Contribution[]>([]);
   const [dlg, setDlg] = useState<Dlg>(null);
   const [askDel, setAskDel] = useState<q.Goal | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
   const [accrued, setAccrued] = useState<Record<number, number>>({}); // id → interés ya abonado (céntimos)
   const seq = useRef(0);
 
@@ -232,7 +234,12 @@ export function AhorroScreen({ showFab }: { showFab: boolean }) {
           <HeroStat label="Falta total" value={m(left)} end />
         </HeroCard>
 
-        <Text variant="titleMedium" allowFontScaling style={styles.title}>Metas</Text>
+        <SectionHeader
+          title="Metas"
+          actionIcon={goals.length > 0 ? 'plus' : undefined}
+          actionLabel={goals.length > 0 ? 'Añadir meta' : undefined}
+          onAction={goals.length > 0 ? () => setDlg({ t: 'goal', goal: null }) : undefined}
+        />
         {goals.length === 0 && (
           <EmptyState
             icon="piggy-bank"
@@ -242,42 +249,59 @@ export function AhorroScreen({ showFab }: { showFab: boolean }) {
             onAction={() => setDlg({ t: 'goal', goal: null })}
           />
         )}
-        {stats.map(({ g, s }) => (
-          <FinCard
-            key={g.id}
-            title={g.name}
-            amount={m(s.total)}
-            leading={<CategoryBadge icon="piggy-bank" color={c.primary} />}
-            summary={[
-              s.left > 0 ? `Falta ${m(s.left)} · ${formatPct(s.progress, false)}` : 'Meta alcanzada',
-              s.monthsLeft !== null ? `${s.monthsLeft} ${s.monthsLeft === 1 ? 'mes' : 'meses'}` : '',
-              g.interest_rate > 0 ? 'remunerada' : '',
-            ].filter(Boolean).join(' · ')}
-            accessibilityLabel={`${g.name}. Ahorrado ${m(s.total)}. ${s.left > 0 ? `Falta ${m(s.left)}` : 'Meta alcanzada'}`}
-            onPress={() => setDlg({ t: 'detail', goal: g })}
-          />
-        ))}
-        {goals.length > 0 && (
-          <Button icon="plus" onPress={() => setDlg({ t: 'goal', goal: null })} contentStyle={tapContent}>Añadir meta</Button>
+        {stats.length > 0 && (
+          <GroupedCard>
+            {stats.map(({ g, s }) => {
+              const summary = [
+                s.left > 0 ? `Falta ${m(s.left)} · ${formatPct(s.progress, false)}` : 'Meta alcanzada',
+                s.monthsLeft !== null ? `${s.monthsLeft} ${s.monthsLeft === 1 ? 'mes' : 'meses'}` : '',
+                g.interest_rate > 0 ? 'remunerada' : '',
+              ].filter(Boolean).join(' · ');
+              return (
+                <ListRow
+                  key={g.id}
+                  title={g.name}
+                  subtitle={summary}
+                  amount={m(s.total)}
+                  leading={<CategoryBadge icon="piggy-bank" color={c.primary} />}
+                  accessibilityLabel={`${g.name}. Ahorrado ${m(s.total)}. ${s.left > 0 ? `Falta ${m(s.left)}` : 'Meta alcanzada'}`}
+                  onPress={() => setDlg({ t: 'detail', goal: g })}
+                />
+              );
+            })}
+          </GroupedCard>
         )}
 
-        <Text variant="titleMedium" allowFontScaling style={styles.title}>Registro</Text>
+        <SectionHeader title="Registro" />
         {regs.length === 0 && (
           <Text variant="bodyMedium" allowFontScaling style={{ color: c.onSurfaceVariant }}>Sin aportaciones todavía.</Text>
         )}
-        {regs.map((r) => (
-          <FinCard
-            key={r.id}
-            title={r.target_name ?? 'Meta borrada'}
-            amount={m(r.amount)}
-            summary={formatDate(r.date)}
-            accessibilityLabel={`Aportación a ${r.target_name ?? 'meta borrada'}, ${m(r.amount)}, ${formatDate(r.date)}`}
-            onPress={() => {
-              const goal = goals.find((x) => x.id === r.target_id);
-              setDlg({ t: 'contrib', targetId: r.target_id, title: goal?.name ?? 'Meta borrada', defaultAmount: goal?.min_monthly ?? 0, c: r });
-            }}
-          />
-        ))}
+        {regs.length > 0 && (
+          <>
+            <GroupedCard>
+              {previewSlice(regs, showHistory, HISTORY_PREVIEW).map((r) => (
+                <ListRow
+                  key={r.id}
+                  title={r.target_name ?? 'Meta borrada'}
+                  subtitle={formatDate(r.date)}
+                  amount={m(r.amount)}
+                  accessibilityLabel={`Aportación a ${r.target_name ?? 'meta borrada'}, ${m(r.amount)}, ${formatDate(r.date)}`}
+                  onPress={() => {
+                    const goal = goals.find((x) => x.id === r.target_id);
+                    setDlg({ t: 'contrib', targetId: r.target_id, title: goal?.name ?? 'Meta borrada', defaultAmount: goal?.min_monthly ?? 0, c: r });
+                  }}
+                />
+              ))}
+            </GroupedCard>
+            {regs.length > HISTORY_PREVIEW ? (
+              <ExpandToggle
+                expanded={showHistory}
+                onPress={() => setShowHistory((v) => !v)}
+                label={showHistory ? 'Ocultar historial' : `Ver historial (${regs.length})`}
+              />
+            ) : null}
+          </>
+        )}
       </ScrollView>
 
       <Portal>
@@ -341,9 +365,9 @@ export function AhorroScreen({ showFab }: { showFab: boolean }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  scroll: { flex: 1, marginBottom: 80 },
-  content: { padding: 16, paddingBottom: 24 },
-  title: { marginTop: 24 },
+  scroll: { flex: 1 },
+  content: { padding: SPACE.screen, paddingBottom: SPACE.fabClearance },
+  title: { marginTop: SPACE.sectionTop },
   between: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   end: { alignItems: 'flex-end' },
   empty: { alignItems: 'center', paddingVertical: 8 },

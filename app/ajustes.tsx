@@ -351,7 +351,7 @@ export default function Ajustes() {
         </SettingsCard>
 
         <SettingsCard
-          icon="receipt"
+          icon="file-document-outline"
           title="Facturas recurrentes"
           collapsed={!billsOpen}
           onToggle={() => setBillsOpen((v) => !v)}

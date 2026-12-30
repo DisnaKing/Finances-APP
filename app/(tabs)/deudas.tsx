@@ -279,7 +279,7 @@ export default function Deudas() {
         )}
         {debts.length > 0 && (
           <SectionHeader
-            title={activeOrder.length > 0 ? 'Activas' : ''}
+            title={activeOrder.length > 0 ? 'Activas' : 'Sin deudas activas'}
             actionIcon="plus"
             actionLabel="Añadir deuda"
             onAction={() => setDlg({ t: 'debt', debt: null })}

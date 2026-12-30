@@ -384,7 +384,7 @@ const styles = StyleSheet.create({
     paddingVertical: SPACE.rowPadV,
     paddingHorizontal: SPACE.rowPadH,
   },
-  rowAmount: { maxWidth: '42%', minWidth: 72, flexShrink: 0 },
+  rowAmount: { maxWidth: '46%', minWidth: 96, flexShrink: 1 },
   empty: { alignItems: 'center', gap: 6, paddingVertical: 12, paddingHorizontal: 8 },
   center: { textAlign: 'center' },
   cta: { marginTop: 4, alignSelf: 'stretch' },

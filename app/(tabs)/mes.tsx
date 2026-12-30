@@ -31,7 +31,7 @@ type MesTab = 'gastos' | 'facturas' | 'ingresos';
 
 const MES_TABS = [
   { value: 'gastos' as const, label: 'Gastos', icon: 'cart-outline' as const, a11y: 'Gastos del mes' },
-  { value: 'facturas' as const, label: 'Facturas', icon: 'receipt' as const, a11y: 'Facturas del mes' },
+  { value: 'facturas' as const, label: 'Facturas', icon: 'file-document-outline' as const, a11y: 'Facturas del mes' },
   { value: 'ingresos' as const, label: 'Ingresos', icon: 'cash-plus' as const, a11y: 'Ingresos del mes' },
 ];
 
@@ -246,7 +246,7 @@ export default function Mes() {
             />
             {bills.length === 0 ? (
               <EmptyState
-                icon="receipt"
+                icon="file-document-outline"
                 title="Sin facturas"
                 message="Se repiten cada mes hasta que las des de baja."
                 actionLabel="Añadir factura"

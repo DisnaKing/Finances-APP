@@ -8,7 +8,7 @@ import { EmptyState, GroupedCard, ListRow, SectionHeader, tapContent } from '@/s
 import { PeriodChart, type ChartPoint, type ChartSeries } from '@/src/components/PeriodChart';
 import { FitText, HeroCard, HeroStat, useFigureStyle } from '@/src/components/ui';
 import { SPACE } from '@/src/lib/layout';
-import { useSingleColumn } from '@/src/components/useLayout';
+import { useMeasuredSingleColumn } from '@/src/components/useLayout';
 import { useGuard } from '@/src/components/useGuard';
 import { useKeyboardHeight } from '@/src/components/useKeyboardHeight';
 import * as q from '@/src/db/queries';
@@ -75,7 +75,7 @@ export function TotalView() {
   const db = useSQLiteContext();
   const c = useAppTheme().colors;
   const figure = useFigureStyle();
-  const single = useSingleColumn();
+  const { single, onLayout } = useMeasuredSingleColumn();
   const [cur, setCur] = useState('€');
   const [years, setYears] = useState<YearRow[] | null>(null);
   const [savings, setSavings] = useState(0);
@@ -196,16 +196,16 @@ export function TotalView() {
             )}
             {years.length > 0 && (
               <>
-                <View style={[styles.grid, styles.section, single && styles.gridSingle]}>
+                <View onLayout={onLayout} style={[styles.grid, styles.section, single && styles.gridSingle]}>
                   {cards.map((k) => (
-                    <Card key={k.label} mode="outlined" style={[styles.card, single && styles.cardSingle, { backgroundColor: c.elevation.level1, borderColor: c.outlineVariant }]}>
+                    <Card key={k.label} mode="outlined" style={[styles.card, single ? styles.cardSingle : styles.cardHalf, { backgroundColor: c.elevation.level1, borderColor: c.outlineVariant }]}>
                       <Card.Content>
                         <Text variant="labelMedium" allowFontScaling style={{ color: c.onSurfaceVariant }}>{k.label}</Text>
                         <FitText size={18} style={figure}>{m(k.value)}</FitText>
                       </Card.Content>
                     </Card>
                   ))}
-                  <HeroCard style={[styles.card, single && styles.cardSingle]}>
+                  <HeroCard style={[styles.card, single ? styles.cardSingle : styles.cardHalf]}>
                     <Text variant="labelMedium" allowFontScaling style={{ color: c.onHeroMuted }}>Restante</Text>
                     <FitText size={18} style={[figure, { color: toneColor(total.remaining, c, true) }]}>
                       {formatSignedMoney(total.remaining, cur)}
@@ -265,10 +265,11 @@ export function TotalView() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: SPACE.screen, paddingBottom: SPACE.scrollBottom },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, width: '100%' },
   gridSingle: { flexDirection: 'column' },
-  card: { flexBasis: '48%', flexGrow: 1 },
-  cardSingle: { flexBasis: '100%' },
+  card: { minWidth: 0 },
+  cardHalf: { width: '48%', flexGrow: 1, maxWidth: '100%' },
+  cardSingle: { width: '100%' },
   title: { marginTop: SPACE.sectionTop, marginBottom: 8 },
   section: { marginTop: SPACE.cardGap },
   heroHead: { gap: 2 },

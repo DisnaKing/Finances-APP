@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { useThemePreference } from '@/src/components/ThemePreference';
-import { useSingleColumn } from '@/src/components/useLayout';
+import { useMeasuredSingleColumn } from '@/src/components/useLayout';
 import { PALETTE_IDS, PALETTE_LABELS, paletteSwatches } from '@/src/lib/palette';
 import { useAppTheme } from '@/src/theme';
 
@@ -9,13 +9,13 @@ import { useAppTheme } from '@/src/theme';
 export function PaletteSelector() {
   const { palette, setPalette, dark } = useThemePreference();
   const { colors } = useAppTheme();
-  const single = useSingleColumn();
+  const { single, onLayout } = useMeasuredSingleColumn();
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel="Paleta de color" style={styles.list}>
       <Text variant="labelLarge" allowFontScaling style={{ color: colors.onSurface }}>
         Paleta de color
       </Text>
-      <View style={[styles.grid, single && styles.gridSingle]}>
+      <View onLayout={onLayout} style={[styles.grid, single && styles.gridSingle]}>
         {PALETTE_IDS.map((id) => {
           const selected = palette === id;
           const meta = PALETTE_LABELS[id];
@@ -69,7 +69,7 @@ export function PaletteSelector() {
 
 const styles = StyleSheet.create({
   list: { gap: 8, marginTop: 8 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, width: '100%' },
   gridSingle: { flexDirection: 'column' },
   opt: {
     minHeight: 48,
@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     gap: 6,
   },
-  optHalf: { flexBasis: '47%', flexGrow: 1 },
+  optHalf: { width: '48%', flexGrow: 1, maxWidth: '100%' },
   optSingle: { flexDirection: 'row', alignItems: 'center' },
   swatches: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   dot: { width: 16, height: 16, borderRadius: 8, borderWidth: 1 },

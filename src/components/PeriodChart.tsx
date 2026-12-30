@@ -7,7 +7,7 @@ import { SPACE } from '@/src/lib/layout';
 import { formatMoney, formatSignedMoney } from '@/src/lib/money';
 import { useAppTheme } from '@/src/theme';
 import { SignedFigure, tapContent } from '@/src/components/cards';
-import { useSingleColumn } from '@/src/components/useLayout';
+import { useMeasuredSingleColumn } from '@/src/components/useLayout';
 import { tabularNums } from '@/src/typography';
 
 export type ChartSeries = {
@@ -56,7 +56,7 @@ export function PeriodChart({
   note?: string;
 }) {
   const { colors } = useAppTheme();
-  const single = useSingleColumn();
+  const { single, onLayout } = useMeasuredSingleColumn();
   const [info, setInfo] = useState(false);
   const point = points.find((p) => p.id === selected) ?? points[0];
   const signKey = series.find((s) => s.signed)?.key;
@@ -95,11 +95,11 @@ export function PeriodChart({
               </Button>
             ) : null}
           </View>
-          <View style={[styles.grid, single && styles.gridSingle]}>
+          <View onLayout={onLayout} style={[styles.grid, single && styles.gridSingle]}>
             {series.map((s) => {
               const value = point.values[s.key] ?? null;
               return (
-                <View key={s.key} style={[styles.cell, single && styles.cellSingle]}>
+                <View key={s.key} style={[styles.cell, single ? styles.cellSingle : styles.cellHalf]}>
                   <Text variant="labelMedium" allowFontScaling style={{ color: colors.onSurfaceVariant }}>{s.label}</Text>
                   {value == null ? (
                     <Text variant="bodyMedium" allowFontScaling style={tabularNums}>—</Text>
@@ -184,15 +184,16 @@ export function PeriodChart({
 export { CHART_PATRIMONIO };
 
 const styles = StyleSheet.create({
-  wrap: { gap: 8 },
-  summary: { borderWidth: 1, borderRadius: 14, padding: SPACE.cardPad, gap: 8 },
+  wrap: { gap: 8, width: '100%' },
+  summary: { borderWidth: 1, borderRadius: 14, padding: SPACE.cardPad, gap: 8, width: '100%' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 48 },
   flex: { flex: 1, minWidth: 0 },
   iconBtn: { margin: 0, minWidth: 48, minHeight: 48 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, width: '100%' },
   gridSingle: { flexDirection: 'column' },
-  cell: { flexBasis: '47%', flexGrow: 1, minWidth: 0, minHeight: 48, justifyContent: 'center', gap: 2 },
-  cellSingle: { flexBasis: '100%' },
+  cell: { minWidth: 0, minHeight: 48, justifyContent: 'center', gap: 2 },
+  cellHalf: { width: '48%', flexGrow: 1, maxWidth: '100%' },
+  cellSingle: { width: '100%' },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 28 },
   swatch: { width: 12, height: 12, borderRadius: 4 },

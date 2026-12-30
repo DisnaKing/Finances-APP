@@ -22,7 +22,7 @@ export const SEEDED_CATEGORIES: readonly SeedCategory[] = [
 
 /** Bloques del desglose de Inicio (no son categorías de gasto). */
 export const MONTH_BLOCKS = [
-  { key: 'billsSpent', label: 'Facturas', icon: 'receipt', color: '#377FBE' },
+  { key: 'billsSpent', label: 'Facturas', icon: 'file-document-outline', color: '#377FBE' },
   { key: 'expensesSpent', label: 'Gastos', icon: 'cash', color: '#C2410C' },
   { key: 'saved', label: 'Ahorros', icon: 'piggy-bank', color: '#15803D' },
   { key: 'invested', label: 'Inversión', icon: 'chart-line', color: '#A019E3' },

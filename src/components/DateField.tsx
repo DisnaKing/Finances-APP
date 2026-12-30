@@ -105,8 +105,8 @@ const styles = StyleSheet.create({
   compactLabel: { marginTop: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   compactRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 8 },
-  compactPick: { flexGrow: 1, minWidth: 140 },
-  compactInput: { marginTop: 0 },
+  compactPick: { flexGrow: 1, flexBasis: 132, minWidth: 120 },
+  compactInput: { marginTop: 0, minHeight: 48, width: '100%' },
   compactBtn: { marginTop: 0 },
   chip: { minHeight: 48, justifyContent: 'center' },
 });
